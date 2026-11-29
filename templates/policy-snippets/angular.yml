@@ -1,0 +1,17 @@
+
+# ─── Angular ─────────────────────────────────────────────────────────────
+# Pruebas unitarias según el builder de angular.json:
+#   @angular/build:unit-test (Vitest, por defecto desde Angular 21) → cobertura LCOV automática
+#   Karma → agregue { type: 'lcovonly' } a coverageReporter.reporters en karma.conf.js
+#   @angular-builders/jest → ng test --coverage
+# Front: build de producción (respeta los budgets de angular.json), E2E (script e2e:ci, Playwright o Cypress)
+# y Lighthouse CI si hay lighthouserc.json. La accesibilidad se prueba dentro de las E2E con axe.
+# Prácticas: ng lint (angular-eslint).
+# Umbrales propios de Angular en coverage.by_stack.angular (ver defaults de la plataforma).
+#
+# coverage:
+#   by_stack:
+#     angular:
+#       branches:
+#         main: { global: 80, new_code: 85 }
+#   exclude: ["**/*.routes.ts", "**/environments/**"]

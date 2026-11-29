@@ -1,0 +1,39 @@
+# Generado por Action Factory. Jira Automation envía un repository_dispatch con la clave de la historia
+# cuando pasa a «Listo para QA»; este workflow relanza la última certificación del PR asociado.
+name: qa-jira-relay
+
+on:
+  repository_dispatch:
+    types: [jira-listo-para-qa]
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+
+jobs:
+  relanzar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Relanzar certificación del PR de la historia
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: ${{ github.event.client_payload.jira_key }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$KEY" =~ ^[A-Z][A-Z0-9]+-[0-9]+$ ]]; then
+            echo "::error::Clave Jira inválida en el payload"; exit 1
+          fi
+          BRANCH="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --json headRefName,title \
+            --jq "[.[] | select((.title | contains(\"$KEY\")) or (.headRefName | contains(\"$KEY\")))][0].headRefName // empty")"
+          if [ -z "$BRANCH" ]; then
+            echo "::warning::No hay un PR abierto para $KEY"; exit 0
+          fi
+          RUN="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow qa-certificacion --branch "$BRANCH" \
+            --event pull_request --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          if [ -z "$RUN" ]; then
+            echo "::warning::El PR de $KEY ($BRANCH) aún no tiene ejecuciones"; exit 0
+          fi
+          gh run rerun "$RUN" --repo "$GITHUB_REPOSITORY"
+          echo "Certificación relanzada para $KEY en $BRANCH (ejecución $RUN)"

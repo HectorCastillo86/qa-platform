@@ -1,0 +1,19 @@
+
+# ─── Python ──────────────────────────────────────────────────────────────
+# Entorno: uv (uv.lock), Poetry (poetry.lock) o pip (requirements*.txt / pyproject.toml), detectado solo.
+# Cobertura: pytest + pytest-cov (se agregan si faltan). Integración: pruebas marcadas @pytest.mark.integration.
+# Prácticas: ruff siempre; mypy si existe [tool.mypy] o mypy.ini.
+#
+# app:                                                     # FastAPI / Django con docker compose
+#   start_command: docker compose -f docker-compose.ci.yml up -d --build --wait
+#   base_url: http://localhost:8000
+#   health_url: http://localhost:8000/health
+#   openapi_url: http://localhost:8000/openapi.json        # FastAPI
+# database:
+#   engine: postgres
+#   migrations: alembic                                    # reversibilidad: downgrade base → upgrade head
+#   alembic_dir: "."
+#   url_env: DATABASE_URL
+#   alembic_url: postgresql://postgres:qa@localhost:5432/qa
+# coverage:
+#   exclude: ["**/migrations/**", "**/settings*.py", "**/conftest.py"]

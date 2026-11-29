@@ -1,0 +1,343 @@
+name: qa-suite
+# Ejecuta una suite de certificación. Se llama en matriz desde el orquestador del repo.
+on:
+  workflow_call:
+    inputs:
+      suite:
+        description: api | servicios | front | bd | seguridad | practicas | mutacion | rendimiento
+        type: string
+        required: true
+      stacks:
+        type: string
+        required: true
+      stack-names:
+        type: string
+        required: true
+      toolchain:
+        type: string
+        required: true
+      base-ref:
+        type: string
+        default: ""
+      risk-level:
+        description: Riesgo del cambio calculado por el plan
+        type: string
+        default: medio
+      platform-ref:
+        type: string
+        default: v1
+      platform-repo:
+        type: string
+        default: ""
+
+env:
+  QA_PLATFORM_REPO: ${{ inputs.platform-repo || format('{0}/qa-platform', github.repository_owner) }}
+  QA_STACKS: ${{ inputs.stacks }}
+  QA_BASE_REF: ${{ inputs.base-ref }}
+  QA_HEAD_REF: ${{ github.head_ref || github.ref_name }}
+  QA_RISK_LEVEL: ${{ inputs.risk-level }}
+  QA_WORKFLOW_NAME: ${{ github.workflow }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  api:
+    if: inputs.suite == 'api'
+    name: api
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.QA_PLATFORM_REPO }}
+          ref: ${{ inputs.platform-ref }}
+          path: .qa-platform
+          token: ${{ secrets.QA_PLATFORM_TOKEN || github.token }}
+      - uses: ./.qa-platform/.github/actions/bootstrap
+      - uses: ./.qa-platform/.github/actions/setup-stack
+        with:
+          stack-names: ${{ inputs.stack-names }}
+          toolchain: ${{ inputs.toolchain }}
+      - name: Levantar aplicación efímera
+        run: bash "$QA_PLATFORM_DIR/scripts/start-app.sh" api
+      - name: Certificación de API
+        run: bash "$QA_PLATFORM_DIR/scripts/api-suite.sh"
+      - if: always()
+        uses: ./.qa-platform/.github/actions/finish
+        with:
+          suite: api
+
+  servicios:
+    if: inputs.suite == 'servicios'
+    name: servicios
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.QA_PLATFORM_REPO }}
+          ref: ${{ inputs.platform-ref }}
+          path: .qa-platform
+          token: ${{ secrets.QA_PLATFORM_TOKEN || github.token }}
+      - uses: ./.qa-platform/.github/actions/bootstrap
+      - uses: ./.qa-platform/.github/actions/setup-stack
+        with:
+          stack-names: ${{ inputs.stack-names }}
+          toolchain: ${{ inputs.toolchain }}
+      - name: Pruebas de integración y contratos
+        run: qa exec-stack --suite servicios --kind integration --name "Pruebas de integración"
+      - name: Pruebas inestables
+        if: always()
+        run: qa flaky-collect --suite servicios
+      - if: always()
+        uses: ./.qa-platform/.github/actions/finish
+        with:
+          suite: servicios
+
+  front:
+    if: inputs.suite == 'front'
+    name: front
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.QA_PLATFORM_REPO }}
+          ref: ${{ inputs.platform-ref }}
+          path: .qa-platform
+          token: ${{ secrets.QA_PLATFORM_TOKEN || github.token }}
+      - uses: ./.qa-platform/.github/actions/bootstrap
+      - uses: ./.qa-platform/.github/actions/setup-stack
+        with:
+          stack-names: ${{ inputs.stack-names }}
+          toolchain: ${{ inputs.toolchain }}
+      - name: Build de producción (presupuestos de tamaño)
+        run: qa exec-stack --suite front --kind build --name "Build de producción"
+      - name: E2E y accesibilidad (Playwright/Cypress + axe)
+        run: qa exec-stack --suite front --kind e2e --name "E2E y accesibilidad"
+      - name: Rendimiento web (Lighthouse CI)
+        run: qa exec-stack --suite front --kind lighthouse --name "Rendimiento web (Lighthouse CI)"
+      - name: Pruebas inestables
+        if: always()
+        run: qa flaky-collect --suite front
+      - if: always()
+        uses: ./.qa-platform/.github/actions/finish
+        with:
+          suite: front
+
+  bd:
+    if: inputs.suite == 'bd'
+    name: bd
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.QA_PLATFORM_REPO }}
+          ref: ${{ inputs.platform-ref }}
+          path: .qa-platform
+          token: ${{ secrets.QA_PLATFORM_TOKEN || github.token }}
+      - uses: ./.qa-platform/.github/actions/bootstrap
+      - uses: ./.qa-platform/.github/actions/setup-stack
+        with:
+          stack-names: ${{ inputs.stack-names }}
+          toolchain: ${{ inputs.toolchain }}
+      - name: Certificación de base de datos
+        run: bash "$QA_PLATFORM_DIR/scripts/db-suite.sh"
+      - name: Publicar esquema de referencia (SQLite)
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-db-schema-baseline
+          path: ${{ runner.temp }}/qa-results/bd/schema.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 90
+      - if: always()
+        uses: ./.qa-platform/.github/actions/finish
+        with:
+          suite: bd
+
+  seguridad:
+    if: inputs.suite == 'seguridad'
+    name: seguridad
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.QA_PLATFORM_REPO }}
+          ref: ${{ inputs.platform-ref }}
+          path: .qa-platform
+          token: ${{ secrets.QA_PLATFORM_TOKEN || github.token }}
+      - uses: ./.qa-platform/.github/actions/bootstrap
+      - name: Revisión de dependencias nuevas
+        id: deps
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+      - name: Registrar revisión de dependencias
+        if: github.event_name == 'pull_request'
+        env:
+          OUTCOME: ${{ steps.deps.outcome }}
+        run: qa record --suite seguridad --name "Dependencias nuevas con vulnerabilidades altas" --status "$OUTCOME"
+      - name: Levantar aplicación efímera (DAST)
+        run: bash "$QA_PLATFORM_DIR/scripts/start-app.sh" seguridad
+      - name: Certificación de seguridad
+        run: bash "$QA_PLATFORM_DIR/scripts/security-suite.sh"
+      - name: Publicar hallazgos en Code scanning
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ${{ runner.temp }}/qa-results/seguridad/semgrep.sarif
+          category: semgrep
+      - if: always()
+        uses: ./.qa-platform/.github/actions/finish
+        with:
+          suite: seguridad
+
+  practicas:
+    if: inputs.suite == 'practicas'
+    name: practicas
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_SONAR: ${{ secrets.SONAR_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.QA_PLATFORM_REPO }}
+          ref: ${{ inputs.platform-ref }}
+          path: .qa-platform
+          token: ${{ secrets.QA_PLATFORM_TOKEN || github.token }}
+      - uses: ./.qa-platform/.github/actions/bootstrap
+      - uses: ./.qa-platform/.github/actions/setup-stack
+        with:
+          stack-names: ${{ inputs.stack-names }}
+          toolchain: ${{ inputs.toolchain }}
+      - name: Quality gate de SonarQube
+        id: sonar
+        if: env.HAS_SONAR == 'true' && hashFiles('sonar-project.properties') != ''
+        continue-on-error: true
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || secrets.SONAR_HOST_URL }}
+        with:
+          args: -Dsonar.qualitygate.wait=true
+      - name: Registrar quality gate
+        env:
+          OUTCOME: ${{ steps.sonar.outcome }}
+        run: |
+          if [ "$OUTCOME" = "skipped" ] || [ -z "$OUTCOME" ]; then
+            qa skip --suite practicas --name "Quality gate de SonarQube" --reason "Sin SONAR_TOKEN o sin sonar-project.properties"
+          else
+            qa record --suite practicas --name "Quality gate de SonarQube" --status "$OUTCOME"
+          fi
+      - name: Lint y convenciones por stack
+        run: qa exec-stack --suite practicas --kind lint --name "Lint y convenciones"
+      - name: Tipado estático
+        run: qa exec-stack --suite practicas --kind typecheck --name "Tipado estático" --quiet-missing
+      - name: Guardián de pruebas (aserciones y pruebas desactivadas)
+        run: qa test-guard
+      - name: Estilo SQL (SQLFluff)
+        run: |
+          DIALECT="$(qa get practices.sqlfluff_dialect)"
+          if [ -n "$DIALECT" ] && git ls-files '*.sql' | grep -q .; then
+            "$QA_PY" -m pip install --quiet sqlfluff
+            qa run --suite practicas --name "Estilo SQL (SQLFluff)" -- "$QA_PY" -m sqlfluff lint --dialect "$DIALECT" .
+          else
+            qa skip --suite practicas --name "Estilo SQL (SQLFluff)" --reason "Sin archivos SQL o sin practices.sqlfluff_dialect"
+          fi
+      - if: always()
+        uses: ./.qa-platform/.github/actions/finish
+        with:
+          suite: practicas
+
+  mutacion:
+    if: inputs.suite == 'mutacion'
+    name: mutacion
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.QA_PLATFORM_REPO }}
+          ref: ${{ inputs.platform-ref }}
+          path: .qa-platform
+          token: ${{ secrets.QA_PLATFORM_TOKEN || github.token }}
+      - uses: ./.qa-platform/.github/actions/bootstrap
+      - uses: ./.qa-platform/.github/actions/setup-stack
+        with:
+          stack-names: ${{ inputs.stack-names }}
+          toolchain: ${{ inputs.toolchain }}
+      - name: Mutantes sobre el código cambiado
+        run: qa exec-stack --suite mutacion --kind mutation --name "Mutantes"
+      - name: Puntaje de mutación
+        if: always()
+        run: qa mutation-gate
+      - if: always()
+        uses: ./.qa-platform/.github/actions/finish
+        with:
+          suite: mutacion
+
+  rendimiento:
+    if: inputs.suite == 'rendimiento'
+    name: rendimiento
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.QA_PLATFORM_REPO }}
+          ref: ${{ inputs.platform-ref }}
+          path: .qa-platform
+          token: ${{ secrets.QA_PLATFORM_TOKEN || github.token }}
+      - uses: ./.qa-platform/.github/actions/bootstrap
+      - uses: ./.qa-platform/.github/actions/setup-stack
+        with:
+          stack-names: ${{ inputs.stack-names }}
+          toolchain: ${{ inputs.toolchain }}
+      - name: Levantar aplicación efímera
+        run: bash "$QA_PLATFORM_DIR/scripts/start-app.sh" rendimiento
+      - name: Certificación de rendimiento
+        run: bash "$QA_PLATFORM_DIR/scripts/perf-suite.sh"
+      - name: Publicar línea base de rendimiento
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-perf-baseline
+          path: ${{ runner.temp }}/qa-results/rendimiento/k6-summary.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 90
+      - if: always()
+        uses: ./.qa-platform/.github/actions/finish
+        with:
+          suite: rendimiento

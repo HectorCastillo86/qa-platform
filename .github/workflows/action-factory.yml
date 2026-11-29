@@ -1,0 +1,42 @@
+name: action-factory
+# Instala el pipeline de certificación en uno o varios repos abriendo un PR en cada uno.
+# Requiere una GitHub App de la organización con permisos contents:write, pull-requests:write y workflows:write.
+on:
+  workflow_dispatch:
+    inputs:
+      repos:
+        description: Repos destino (org/repo separados por coma)
+        required: true
+      platform-ref:
+        description: Versión de la plataforma que usarán los repos
+        default: v1
+      agents:
+        description: Incluir agentes generativos (GitHub Agentic Workflows)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  instalar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: .qa-platform
+      - id: app
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.QA_APP_ID }}
+          private-key: ${{ secrets.QA_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+      - uses: ./.qa-platform/.github/actions/bootstrap
+      - name: Abrir PRs de instalación
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPOS: ${{ inputs.repos }}
+          PLATFORM_REF: ${{ inputs.platform-ref }}
+          AGENTS: ${{ inputs.agents }}
+        run: bash .qa-platform/scripts/factory.sh

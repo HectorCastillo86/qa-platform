@@ -1,0 +1,81 @@
+name: qa-plan
+# Detecta stacks, archivos cambiados, suites a ejecutar y la clave Jira.
+on:
+  workflow_call:
+    inputs:
+      platform-ref:
+        description: Versión de qa-platform (tag o rama)
+        type: string
+        default: v1
+      platform-repo:
+        description: Repositorio de la plataforma (por defecto <org>/qa-platform)
+        type: string
+        default: ""
+    outputs:
+      stacks:
+        description: JSON [{stack, dir}]
+        value: ${{ jobs.plan.outputs.stacks }}
+      stack_names:
+        description: JSON ["java", ...]
+        value: ${{ jobs.plan.outputs.stack_names }}
+      suites:
+        description: JSON ["api", ...]
+        value: ${{ jobs.plan.outputs.suites }}
+      toolchain:
+        description: JSON de versiones por stack
+        value: ${{ jobs.plan.outputs.toolchain }}
+      jira_key:
+        description: Clave de la historia
+        value: ${{ jobs.plan.outputs.jira_key }}
+      risk_level:
+        description: Riesgo del cambio (bajo | medio | alto)
+        value: ${{ jobs.plan.outputs.risk_level }}
+      risk_score:
+        description: Puntaje de riesgo 0-100
+        value: ${{ jobs.plan.outputs.risk_score }}
+      base_ref:
+        description: Rama destino del PR (vacío en push)
+        value: ${{ jobs.plan.outputs.base_ref }}
+      head_ref:
+        description: Rama evaluada
+        value: ${{ jobs.plan.outputs.head_ref }}
+
+env:
+  QA_PLATFORM_REPO: ${{ inputs.platform-repo || format('{0}/qa-platform', github.repository_owner) }}
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      stacks: ${{ steps.plan.outputs.stacks }}
+      stack_names: ${{ steps.plan.outputs.stack_names }}
+      suites: ${{ steps.plan.outputs.suites }}
+      toolchain: ${{ steps.plan.outputs.toolchain }}
+      jira_key: ${{ steps.plan.outputs.jira_key }}
+      risk_level: ${{ steps.plan.outputs.risk_level }}
+      risk_score: ${{ steps.plan.outputs.risk_score }}
+      base_ref: ${{ steps.plan.outputs.base_ref }}
+      head_ref: ${{ steps.plan.outputs.head_ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.QA_PLATFORM_REPO }}
+          ref: ${{ inputs.platform-ref }}
+          path: .qa-platform
+          token: ${{ secrets.QA_PLATFORM_TOKEN || github.token }}
+      - uses: ./.qa-platform/.github/actions/bootstrap
+      - id: plan
+        name: Plan de certificación
+        env:
+          QA_BASE_REF: ${{ github.base_ref }}
+          QA_HEAD_REF: ${{ github.head_ref || github.ref_name }}
+        run: qa plan
+      - if: always()
+        uses: ./.qa-platform/.github/actions/finish
+        with:
+          suite: plan

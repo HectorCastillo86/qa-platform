@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA agéntico en GitHub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a deck to explain a testing model to engineering leads and QA
+   IDEA a newspaper graphics desk explaining a delivery line: stations, gates, a certificate at the end
+   PICTURE the certification line (Jira → Rovo → PR → agents → gate → Jira) and a live coverage-policy explorer
+   COLOUR pale pink ground, ink, teal for the flow, claret for gates and what blocks
+   TYPE Libre Franklin 800 for titles, Libre Franklin for text, ui-monospace for code
+   LAYOUT one slide per screen, sideways snap; title top, picture beneath; stack under 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f4ebe6);--mut:light-dark(#5b4f4a,#c9b8b0);--card:light-dark(#ffffff,#271d19);--line:light-dark(#1a18171f,#f4ebe626);--teal:light-dark(#0d7680,#5fc0c7);--tealf:light-dark(#0d7680,#0b5a61);--cla:light-dark(#990f3d,#ff8fa8);--claf:light-dark(#990f3d,#7a0c31);--code:#1a1817;--codeink:#f4ebe6}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Libre Franklin",system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(28px,3.6vw,44px);margin-bottom:.5em}
+h3{font-size:19px;letter-spacing:-.01em;margin-bottom:.3em}
+p{margin:.4em 0}
+small,.s{font-size:14px;color:var(--mut)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;overflow-wrap:anywhere}
+.deck{height:calc(100% - 58px);display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+.deck::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;height:100%;overflow-y:auto;scroll-snap-align:start;padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{font-size:clamp(17px,1.6vw,20px);max-width:62ch;color:var(--mut)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2.5vw,32px)}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:18px}
+.card ul{margin:.3em 0 0;padding-left:1.1em}
+.card li{margin:.25em 0}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:3px;background:color-mix(in srgb,var(--teal) 14%,transparent);color:var(--teal);margin:2px 4px 2px 0;white-space:nowrap}
+.gate{font-size:14px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.gate b{color:var(--cla)}
+/* cover line */
+.field{margin:clamp(24px,4vw,44px) calc(-1*max(5vw,16px)) 0;padding:clamp(28px,4vw,48px) max(5vw,16px);background:var(--tealf);color:#fff}
+.line{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;max-width:1240px;margin:0 auto}
+.line::before{content:"";position:absolute;left:4%;right:4%;top:15px;height:8px;background:#ffffff59;border-radius:4px}
+.st{position:relative;padding-top:44px}
+.st::before{content:"";position:absolute;top:5px;left:0;width:28px;height:28px;border-radius:50%;background:#fff;border:7px solid #0a3f44}
+.st.gt::before{background:#ffd6e0;border-color:var(--claf);border-radius:4px}
+.st b{display:block;font-size:17px;line-height:1.2}
+.st span{font-size:14px;opacity:.88}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.chips i{font-style:normal;font-size:13px;background:#ffffff26;padding:1px 6px;border-radius:3px}
+/* architecture */
+.arch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card)}
+.ly{padding:18px;border-right:1px solid var(--line);position:relative}
+.ly:last-child{border-right:0}
+.ly h3{color:var(--teal)}
+.ly.c h3{color:var(--cla)}
+.ly .box{border:1px solid var(--line);border-radius:4px;padding:8px 10px;margin-top:8px;font-size:15px;line-height:1.35}
+.ly .box b{display:block}
+.ly:not(:last-child)::after{content:"";position:absolute;right:-9px;top:50%;width:16px;height:16px;background:var(--card);border-top:1px solid var(--line);border-right:1px solid var(--line);transform:rotate(45deg);z-index:1}
+/* timeline */
+.tl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0 22px}
+.tl dt{font-weight:800;font-size:17px;color:var(--teal);padding:12px 0;border-top:1px solid var(--line);white-space:nowrap;text-align:right}
+.tl dd{margin:0;padding:12px 0;border-top:1px solid var(--line)}
+.tl dt.k{color:var(--cla)}
+/* code */
+.code{position:relative;background:var(--code);color:var(--codeink);border-radius:6px}
+.code pre{margin:0;padding:16px 18px;overflow-x:auto;font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;max-height:62vh}
+.code .cp{position:absolute;top:8px;right:8px}
+.cm{color:#9fb5b2}
+.k1{color:#7fd6dc}
+.k2{color:#ffb3c4}
+button,select{font:600 15px "Libre Franklin",system-ui,sans-serif;min-height:44px;border-radius:4px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button:hover,select:hover{border-color:var(--teal)}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.cp{min-height:36px;font-size:13px;background:#ffffff1a;color:#fff;border-color:#ffffff40}
+/* coverage tool */
+.cov{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(16px,2.5vw,32px);align-items:start}
+.ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ctl label{font-size:14px;font-weight:600;display:grid;gap:4px}
+.ctl select{width:100%;font-size:16px}
+.big{display:flex;gap:24px;flex-wrap:wrap;margin:6px 0 12px}
+.big div{font-size:14px;color:var(--mut)}
+.big strong{display:block;font-size:clamp(40px,5vw,56px);font-weight:800;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+.big .n strong{color:var(--cla)}
+.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;font-size:15px;margin:0}
+.kv dt{color:var(--mut)}
+.kv dd{margin:0}
+.bars{display:grid;gap:10px}
+.br{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;align-items:center;padding:6px 8px;border-radius:4px;cursor:pointer;border:1px solid transparent}
+.br.on{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 8%,transparent)}
+.br code{font-size:14px;white-space:nowrap}
+.trk{position:relative;height:30px}
+.bar{height:13px;border-radius:2px;margin:1px 0;display:flex;align-items:center}
+.bar.g{background:var(--teal)}
+.bar.n{background:var(--cla)}
+.bar.x{background:repeating-linear-gradient(135deg,var(--line) 0 6px,transparent 6px 12px);border:1px dashed var(--mut)}
+.lg{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-bottom:8px}
+.lg i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+/* table */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:center}
+th{font-size:14px;font-weight:600;color:var(--mut)}
+td:first-child,th:first-child{text-align:left;font-weight:600}
+.y{color:var(--cla);font-weight:800}
+.m{color:var(--teal);font-weight:800}
+.z{color:var(--mut)}
+.kpi td,.kpi th{text-align:left}
+.kpi td:last-child{white-space:nowrap;font-weight:600}
+/* principle */
+.claret{margin:calc(-1*clamp(24px,4vw,56px)) calc(-1*max(5vw,16px)) 28px;padding:clamp(28px,4vw,56px) max(5vw,16px);background:var(--claf);color:#fff}
+.claret p{font-size:clamp(24px,3vw,38px);font-weight:800;line-height:1.12;letter-spacing:-.02em;max-width:24ch;margin:0}
+.claret small{color:#ffd6e0}
+/* roadmap */
+.rm{position:relative;display:grid;gap:10px}
+.ph{display:grid;grid-template-columns:minmax(0,1fr);}
+.ph .trk2{position:relative;height:40px;background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:4px}
+.ph .seg{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--teal);color:#fff;font-weight:600;font-size:14px;display:flex;align-items:center;padding:0 10px;white-space:nowrap;overflow:hidden}
+.ph .seg.c{background:var(--claf)}
+.wk{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+/* nav */
+nav{height:58px;display:flex;align-items:center;gap:8px;padding:0 max(2vw,12px);border-top:1px solid var(--line);background:var(--bg)}
+nav .t{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+nav select{max-width:260px}
+#cnt{font-variant-numeric:tabular-nums;font-size:14px;color:var(--mut);white-space:nowrap;min-width:4.5em;text-align:center}
+.prog{position:fixed;left:0;bottom:57px;height:3px;background:var(--cla);transition:width .25s}
+@media(prefers-reduced-motion:reduce){.prog{transition:none}}
+@media(max-width:980px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.arch{grid-template-columns:repeat(2,minmax(0,1fr))}.ly:nth-child(2){border-right:0}.ly:nth-child(-n+2){border-bottom:1px solid var(--line)}.ly::after{display:none}.cov{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.line{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:20px}.line::before{display:none}}
+@media(max-width:600px){.g2,.g4,.arch{grid-template-columns:minmax(0,1fr)}.ly{border-right:0;border-bottom:1px solid var(--line)}.line{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctl{grid-template-columns:minmax(0,1fr)}nav .t,nav select{display:none}table{font-size:13px}th,td{padding:6px 4px}.tl{grid-template-columns:minmax(0,1fr)}.tl dt{text-align:left;padding-bottom:0}.tl dd{border-top:0;padding-top:2px}.code pre{font-size:12.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);text-align:left}}
+</style>
+</head>
+<body>
+<main class="deck" id="deck">
+
+<section class="slide" id="s1" data-t="Portada">
+<div class="wrap">
+<h1>QA agéntico en GitHub: cada PR llega certificado a Jira</h1>
+<p class="lead" style="margin-top:16px">Un modelo de certificación continua con agentes especialistas por tipo de prueba, Jira + Rovo como fuente de verdad, workflows de Actions generados automáticamente y un validador de cobertura que se adapta a la tecnología del repo y a la rama.</p>
+</div>
+<div class="field">
+<div class="line">
+<div class="st"><b>Historia en Jira</b><span>Criterios de aceptación como contrato</span></div>
+<div class="st"><b>Rovo QA Planner</b><span>Genera casos Gherkin y los vincula</span></div>
+<div class="st"><b>Pull request</b><span>El orquestador detecta stack y cambios</span></div>
+<div class="st"><b>Agentes</b><div class="chips"><i>API</i><i>Servicios</i><i>Front</i><i>BD</i><i>Seguridad</i><i>Prácticas</i><i>Rendimiento</i><i>Generador</i></div></div>
+<div class="st gt"><b>Quality gate</b><span>Cobertura por stack y rama, hallazgos bloqueantes</span></div>
+<div class="st"><b>Certificado</b><span>Evidencia en el PR y transición en Jira</span></div>
+</div>
+</div>
+</section>
+
+<section class="slide" id="s2" data-t="Por qué cambiar">
+<div class="wrap">
+<h2>La certificación hoy llega tarde y cada repo la mide distinto</h2>
+<div class="g2">
+<div class="card">
+<h3>Lo que pasa hoy</h3>
+<ul>
+<li>QA certifica al final del sprint, con regresión manual y poca evidencia reutilizable.</li>
+<li>Cada equipo configura su CI a mano: herramientas, umbrales y reportes de cobertura distintos.</li>
+<li>Los criterios de aceptación viven en Jira, pero no se traducen en pruebas trazables.</li>
+<li>Seguridad, base de datos y rendimiento se revisan cerca de producción, cuando corregir cuesta más.</li>
+</ul>
+</div>
+<div class="card" style="border-color:var(--teal)">
+<h3 style="color:var(--teal)">Lo que propone el modelo</h3>
+<ul>
+<li>Cada PR se certifica solo, en minutos, con agentes que corren en paralelo.</li>
+<li>Un estándar central de workflows reutilizables que se instala con un PR automático.</li>
+<li>Trazabilidad completa: historia → caso de prueba → ejecución → evidencia en Jira.</li>
+<li>Agentes que generan y mantienen pruebas; gates deterministas que deciden; personas que aprueban.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="slide" id="s3" data-t="Arquitectura">
+<div class="wrap">
+<h2>Cuatro capas: planificar, orquestar, ejecutar, certificar</h2>
+<div class="arch">
+<div class="ly"><h3>Planificar</h3><small>Atlassian</small>
+<div class="box"><b>Jira</b>Historias, criterios de aceptación, estados de QA</div>
+<div class="box"><b>Agente Rovo QA Planner</b>Casos Gherkin desde criterios y Confluence</div>
+<div class="box"><b>Xray o Zephyr</b>Repositorio de casos y ejecuciones</div>
+</div>
+<div class="ly"><h3>Orquestar</h3><small>GitHub Actions</small>
+<div class="box"><b>Repo <code>qa-platform</code></b>Workflows reutilizables y actions compuestas versionadas</div>
+<div class="box"><b>Action Factory</b>Detecta el stack y abre el PR con el pipeline</div>
+<div class="box"><b>Orquestador</b>Decide qué agentes corren según los archivos tocados</div>
+</div>
+<div class="ly"><h3>Ejecutar</h3><small>Agentes especialistas</small>
+<div class="box"><b>Deterministas</b>Suites y escáneres: API, BD, front, seguridad, rendimiento</div>
+<div class="box"><b>Generativos</b>GitHub Agentic Workflows: generan pruebas, revisan prácticas, explican fallas</div>
+</div>
+<div class="ly c"><h3>Certificar</h3><small>Gate y evidencia</small>
+<div class="box"><b>Validador de cobertura</b>Regla según tecnología y rama</div>
+<div class="box"><b>Quality gate</b>Checks requeridos en la rama protegida</div>
+<div class="box"><b>Paquete de evidencia</b>Reportes, cobertura y SBOM en el PR y en Jira</div>
+</div>
+</div>
+<p class="s" style="margin-top:14px">Integraciones base: GitHub for Atlassian (ramas, PR, builds y deploys visibles en la historia) y Atlassian Rovo MCP Server (los agentes de GitHub leen y escriben Jira con los permisos de una cuenta de servicio).</p>
+</div>
+</section>
+
+<section class="slide" id="s4" data-t="Catálogo de agentes">
+<div class="wrap">
+<h2>Un agente por tipo de certificación, cada uno con su gate</h2>
+<div class="g4">
+<div class="card"><h3>API</h3><p class="s">Contratos OpenAPI, pruebas de esquema, casos negativos y por propiedades.</p><span class="tag">Spectral</span><span class="tag">Schemathesis</span><span class="tag">Newman</span><span class="tag">Pact</span><div class="gate"><b>Bloquea:</b> cambios incompatibles en el contrato o endpoints sin prueba.</div></div>
+<div class="card"><h3>Servicios</h3><p class="s">Integración con dependencias reales en contenedores, contratos consumidor-proveedor, resiliencia.</p><span class="tag">Testcontainers</span><span class="tag">WireMock</span><span class="tag">Pact broker</span><div class="gate"><b>Bloquea:</b> contratos no verificados o fallas de integración.</div></div>
+<div class="card"><h3>Front</h3><p class="s">E2E de flujos críticos, accesibilidad, regresión visual y rendimiento web.</p><span class="tag">Playwright</span><span class="tag">axe-core</span><span class="tag">Lighthouse CI</span><div class="gate"><b>Bloquea:</b> violaciones de accesibilidad críticas o LCP sobre 2,5 s.</div></div>
+<div class="card"><h3>Base de datos</h3><p class="s">Migraciones reversibles, pruebas de procedimientos, integridad y planes de consulta.</p><span class="tag">Flyway</span><span class="tag">Liquibase</span><span class="tag">pgTAP</span><span class="tag">tSQLt</span><span class="tag">utPLSQL</span><div class="gate"><b>Bloquea:</b> migración que no hace rollback o full scan en tablas grandes.</div></div>
+<div class="card"><h3>Seguridad</h3><p class="s">SAST, dependencias, secretos, contenedores, IaC y DAST sobre el ambiente efímero.</p><span class="tag">CodeQL</span><span class="tag">Semgrep</span><span class="tag">Trivy</span><span class="tag">Gitleaks</span><span class="tag">Checkov</span><span class="tag">OWASP ZAP</span><div class="gate"><b>Bloquea:</b> hallazgos críticos o altos nuevos y secretos expuestos.</div></div>
+<div class="card"><h3>Buenas prácticas</h3><p class="s">Lint, complejidad, duplicación, convenciones y revisión de código asistida por IA.</p><span class="tag">SonarQube</span><span class="tag">ESLint</span><span class="tag">Checkstyle</span><span class="tag">Ruff</span><span class="tag">SQLFluff</span><div class="gate"><b>Bloquea:</b> quality gate de Sonar en rojo o deuda nueva crítica.</div></div>
+<div class="card"><h3>Rendimiento</h3><p class="s">Carga y estrés sobre los endpoints que tocó el PR, contra una línea base.</p><span class="tag">k6</span><span class="tag">JMeter</span><span class="tag">Gatling</span><div class="gate"><b>Bloquea:</b> p95 empeora más de 10 % frente a la línea base.</div></div>
+<div class="card" style="border-color:var(--teal)"><h3>Generador de pruebas</h3><p class="s">Detecta líneas y criterios sin prueba y escribe los tests; la suite de mutación mide si de verdad detectan errores.</p><span class="tag">gh-aw</span><span class="tag">Playwright agents</span><span class="tag">PIT</span><span class="tag">Stryker</span><div class="gate"><b>Propone:</b> un PR etiquetado qa-agente; el guardián bloquea si debilita pruebas.</div></div>
+</div>
+</div>
+</section>
+
+<section class="slide" id="s5" data-t="Recorrido de un PR">
+<div class="wrap">
+<h2>Recorrido de una historia, de Jira a certificada</h2>
+<dl class="tl">
+<dt>Historia lista</dt><dd>Jira Automation detecta el estado «Listo para desarrollo» y ejecuta el agente Rovo QA Planner: lee criterios de aceptación y páginas de Confluence, genera escenarios Gherkin y los vincula a la historia en Xray o Zephyr.</dd>
+<dt>Rama creada</dt><dd><code>feature/PAY-142-pago-cuotas</code>. GitHub for Atlassian enlaza ramas, commits y el PR con la historia por su clave.</dd>
+<dt>PR abierto</dt><dd>El orquestador detecta tecnología y archivos tocados (<code>api/**</code>, <code>db/migrations/**</code>, <code>web/**</code>) y arma la matriz de agentes que corresponde.</dd>
+<dt>En paralelo</dt><dd>Corren los agentes deterministas. El agente generador lee la historia vía Rovo MCP, cruza el diff con la cobertura y propone pruebas faltantes en un PR hijo.</dd>
+<dt class="k">Gate</dt><dd>El validador aplica la política de cobertura de la tecnología y la rama. Seguridad, contratos y calidad bloquean si hay hallazgos. Los checks son requeridos por la protección de rama.</dd>
+<dt>Certificado</dt><dd>Se publica el paquete de evidencia en el PR y como comentario en Jira; la historia pasa a «Certificada» o vuelve a desarrollo con el detalle del fallo.</dd>
+</dl>
+</div>
+</section>
+
+<section class="slide" id="s6" data-t="Jira + Rovo">
+<div class="wrap">
+<h2>Jira y Rovo: los criterios de aceptación se vuelven pruebas</h2>
+<div class="g2">
+<div class="card">
+<h3>Dentro de Jira</h3>
+<ul>
+<li><b>Agente Rovo QA Planner:</b> instrucciones fijas para convertir criterios en escenarios Gherkin, marcar ambigüedades y sugerir datos de prueba.</li>
+<li><b>Jira Automation:</b> al pasar a «En revisión» envía un <code>repository_dispatch</code> a GitHub con la clave de la historia.</li>
+<li><b>Rovo Dev en Jira:</b> puede tomar los bugs que abre la certificación y proponer el PR de corrección.</li>
+<li><b>Estados de QA:</b> Listo para QA → Certificando → Certificada o Rechazada.</li>
+</ul>
+</div>
+<div class="card">
+<h3>Desde GitHub</h3>
+<ul>
+<li><b>Atlassian Rovo MCP Server:</b> los agentes de Actions leen la historia y comentan resultados. Ya está disponible de forma general y acepta OAuth 2.1 o token de API.</li>
+<li><b>Token de API:</b> un admin lo habilita en Atlassian Administration → Rovo → Rovo MCP server. Usar cuenta de servicio con alcances mínimos; respeta los permisos de esa cuenta.</li>
+<li><b>GitHub for Atlassian:</b> builds y deploys aparecen en el panel de desarrollo de la historia.</li>
+<li><b>Convención:</b> la clave Jira va en rama, commits y título del PR; sin clave, el orquestador falla temprano.</li>
+</ul>
+</div>
+</div>
+<p class="s" style="margin-top:14px">Los agentes Rovo se disparan desde Jira; desde GitHub se usa el MCP para acciones sobre Jira. Antes del piloto, conviene confirmar qué herramientas de Rovo MCP están habilitadas en su sitio.</p>
+</div>
+</section>
+
+<section class="slide" id="s7" data-t="Generación de Actions">
+<div class="wrap">
+<h2>Action Factory: el pipeline se genera, no se copia</h2>
+<div class="g2">
+<div>
+<p>Un repositorio central <code>qa-platform</code> publica workflows reutilizables versionados (<code>@v1</code>). La fábrica, que puede ser un workflow agéntico o un CLI interno, inspecciona cada repo y abre un PR con:</p>
+<ul>
+<li><code>.github/workflows/qa.yml</code>: orquestador delgado que llama a la plataforma.</li>
+<li><code>.qa/policy.yml</code>: sobrescrituras locales de umbrales y exclusiones.</li>
+<li>Protección de rama con los checks requeridos.</li>
+</ul>
+<p>El repo de cada equipo queda con unas 40 líneas de YAML. Mejorar un agente es publicar <code>v1.x</code> en un solo lugar.</p>
+<table style="margin-top:12px">
+<thead><tr><th>Si encuentra</th><th>Activa</th></tr></thead>
+<tbody>
+<tr><td><code>openapi.yaml</code>, <code>api/**</code></td><td style="text-align:left">API, rendimiento</td></tr>
+<tr><td><code>db/migrations/**</code>, <code>*.sql</code></td><td style="text-align:left">Base de datos</td></tr>
+<tr><td><code>web/**</code>, <code>angular.json</code></td><td style="text-align:left">Front</td></tr>
+<tr><td><code>Dockerfile</code>, <code>*.tf</code></td><td style="text-align:left">Seguridad de imagen e IaC</td></tr>
+<tr><td>Cualquier cambio</td><td style="text-align:left">Seguridad, prácticas, cobertura</td></tr>
+</tbody>
+</table>
+</div>
+<div class="code"><button class="cp" type="button">Copiar</button><pre><span class="cm"># .github/workflows/qa.yml — generado por Action Factory</span>
+<span class="k1">name:</span> qa-certificacion
+<span class="k1">on:</span>
+  pull_request:
+  push:
+    branches: [main, develop, "release/**", "hotfix/**"]
+  repository_dispatch:
+    types: [jira-listo-para-qa]
+<span class="k1">permissions:</span>
+  contents: read
+  pull-requests: write
+  checks: write
+  security-events: write
+<span class="k1">jobs:</span>
+  plan:      <span class="cm"># detecta stack, archivos y clave Jira</span>
+    uses: mi-org/qa-platform/.github/workflows/plan.yml@v1
+  suites:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJson(needs.plan.outputs.suites) }}
+    uses: mi-org/qa-platform/.github/workflows/suite.yml@v1
+    with:
+      suite: ${{ matrix.suite }}
+      stack: ${{ needs.plan.outputs.stack }}
+    secrets: inherit
+  cobertura:
+    needs: [plan, suites]
+    uses: mi-org/qa-platform/.github/workflows/coverage-gate.yml@v1
+    with:
+      stack: ${{ needs.plan.outputs.stack }}
+  certificar:
+    needs: [plan, suites, cobertura]
+    if: always()
+    uses: mi-org/qa-platform/.github/workflows/certify.yml@v1
+    with:
+      jira-key: ${{ needs.plan.outputs.jira_key }}
+      resultado: ${{ contains(needs.*.result, 'failure') &amp;&amp; 'rechazado' || 'certificado' }}
+    secrets: inherit</pre></div>
+</div>
+</div>
+</section>
+
+<section class="slide" id="s8" data-t="Agente generativo">
+<div class="wrap">
+<h2>Un agente generativo es un Markdown con permisos acotados</h2>
+<div class="g2">
+<div>
+<p>GitHub Agentic Workflows (<code>gh aw</code>, disponible de forma general desde octubre de 2026) permite describir la tarea en lenguaje natural dentro de <code>.github/workflows/</code>. <code>gh aw compile</code> lo valida y genera el <code>.lock.yml</code> que ejecuta Actions.</p>
+<ul>
+<li><b>Lectura por defecto:</b> el agente no tiene permisos de escritura.</li>
+<li><b>Safe outputs:</b> las escrituras (comentario, PR) se validan y aplican en jobs separados.</li>
+<li><b>Red restringida:</b> solo los dominios declarados, por ejemplo el MCP de Atlassian.</li>
+<li><b>Motor intercambiable:</b> Copilot, Claude o Codex según la tarea.</li>
+</ul>
+<p>Con el mismo patrón se crean el revisor de buenas prácticas, el explicador de fallas de CI y el agente de datos de prueba.</p>
+<p class="s">Ejemplo ilustrativo: validar las claves exactas con <code>gh aw compile</code> antes de usarlo.</p>
+</div>
+<div class="code"><button class="cp" type="button">Copiar</button><pre><span class="cm">&lt;!-- .github/workflows/brechas-de-pruebas.md --&gt;</span>
+---
+<span class="k1">name:</span> Agente de brechas de pruebas
+<span class="k1">on:</span>
+  pull_request:
+    types: [opened, synchronize]
+<span class="k1">permissions:</span>
+  contents: read
+  pull-requests: read
+<span class="k1">engine:</span> copilot        <span class="cm"># o claude / codex</span>
+<span class="k1">network:</span>
+  allowed: [defaults, github, "mcp.atlassian.com"]
+<span class="k1">tools:</span>
+  github:
+    toolsets: [default]
+  edit:
+  bash: ["npm test", "mvn -B test"]
+<span class="k1">mcp-servers:</span>
+  atlassian:           <span class="cm"># Rovo MCP, cuenta de servicio</span>
+    url: "https://mcp.atlassian.com/v1/mcp"
+    headers:
+      Authorization: "Basic ${{ secrets.ROVO_MCP_TOKEN }}"
+<span class="k2">safe-outputs:</span>
+  create-pull-request:
+  add-comment:
+---
+# Agente de brechas de pruebas
+
+1. Lee la historia de Jira cuya clave aparece en el
+   título del PR y sus criterios de aceptación.
+2. Cruza el diff con el reporte del job `cobertura`.
+3. Escribe pruebas unitarias para las líneas nuevas sin
+   cubrir y para cada criterio sin prueba asociada.
+4. Ejecuta las pruebas. Abre un PR hacia esta rama solo
+   con las que pasan.
+5. Comenta un resumen: criterios cubiertos, pendientes
+   y riesgos detectados.</pre></div>
+</div>
+</div>
+</section>
+
+<section class="slide" id="s9" data-t="Validador de cobertura">
+<div class="wrap">
+<h2>Validador de cobertura: la regla depende del stack y de la rama</h2>
+<div class="cov">
+<div class="card">
+<div class="ctl">
+<label for="tech">Tecnología del repo<select id="tech"></select></label>
+<label for="rama">Rama evaluada<select id="rama"></select></label>
+</div>
+<div class="big"><div>Global<strong id="vg">85 %</strong></div><div class="n">Código nuevo<strong id="vn">90 %</strong></div></div>
+<dl class="kv" id="kv"></dl>
+</div>
+<div>
+<div class="lg"><span><i style="background:var(--teal)"></i>Cobertura global mínima</span><span><i style="background:var(--cla)"></i>Cobertura de código nuevo mínima</span></div>
+<div class="bars" id="bars"></div>
+<div class="code" style="margin-top:14px"><button class="cp" type="button">Copiar</button><pre id="pol"></pre></div>
+</div>
+</div>
+<p class="s" style="margin-top:12px">Umbrales propuestos para arrancar; se calibran con la línea base de cada repo. Cada tecnología puede tener los suyos (Angular en el ejemplo) y en un monorepo se evalúa por separado. En un PR se aplica la regla más estricta entre rama origen y destino.</p>
+</div>
+</section>
+
+<section class="slide" id="s10" data-t="Cómo valida">
+<div class="wrap">
+<h2>Cómo valida: herramienta nativa, un solo formato, una sola regla</h2>
+<div class="g2">
+<div>
+<dl class="tl">
+<dt>Detectar</dt><dd>Por archivos marcadores. En un monorepo, se detecta por carpeta y se valida cada módulo.</dd>
+<dt>Medir</dt><dd>Con la herramienta nativa del stack: JaCoCo en Java, pytest-cov en Python, Vitest o Karma en Angular. Otras tecnologías se declaran en la política.</dd>
+<dt>Normalizar</dt><dd>Todo a Cobertura XML, para que una sola lógica sirva a cualquier lenguaje.</dd>
+<dt>Comparar</dt><dd><code>diff-cover</code> contra la rama base mide solo las líneas nuevas o cambiadas.</dd>
+<dt class="k">Decidir</dt><dd>La política resuelve umbrales por rama y publica un check run, un comentario en el PR y el dato en Jira.</dd>
+<dt>Excepciones</dt><dd>Solo con ticket Jira aprobado y fecha de vencimiento; quedan en el reporte.</dd>
+</dl>
+</div>
+<div class="code"><button class="cp" type="button">Copiar</button><pre><span class="cm"># qa-platform/.qa/coverage-policy.yml</span>
+<span class="k1">detect:</span>
+  java:    [pom.xml, build.gradle, build.gradle.kts]
+  python:  [pyproject.toml, requirements.txt]
+  angular: [angular.json]          # reemplaza a node
+  node:    [package.json]
+  # ...o cualquier stack declarado en la política
+<span class="k1">resolve:</span> strictest(head, base)
+<span class="k2">branches:</span>
+  main:        { global: 85, new_code: 90, mode: block }
+  "release/*": { global: 80, new_code: 85, mode: block }
+  "hotfix/*":  { global: no-decrease, new_code: 80, mode: block }
+  develop:     { global: 75, new_code: 80, mode: block }
+  "feature/*": { global: report, new_code: 80, mode: block-new-code }
+<span class="k2">by_stack:</span>                 <span class="cm"># umbrales por tecnología</span>
+  angular:
+    branches: { main: { global: 80, new_code: 85 } }
+<span class="k1">exclude:</span> ["**/generated/**", "**/migrations/**", "**/*Config.*"]
+<span class="k1">exceptions:</span> { require: jira-approval, max_days: 30 }
+
+<span class="cm"># núcleo de coverage-gate.yml (qa = CLI interno propuesto)</span>
+- run: qa detect-stack --out stack.json
+- run: qa run-coverage --stack "$STACK"
+- run: qa normalize --to cobertura -o coverage.xml
+- run: |
+    diff-cover coverage.xml \
+      --compare-branch=origin/${{ github.base_ref }} \
+      --fail-under="$NEW_CODE_MIN"
+- run: qa policy check --head "$HEAD" --base "$BASE"</pre></div>
+</div>
+</div>
+</section>
+
+<section class="slide" id="s11" data-t="Matriz de certificación">
+<div class="wrap">
+<h2>Matriz de certificación: qué agentes exige cada tipo de componente</h2>
+<div class="scroll">
+<table>
+<thead><tr><th>Componente</th><th>API</th><th>Servicios</th><th>Front</th><th>BD</th><th>Seguridad</th><th>Prácticas</th><th>Rendim.</th><th>Cobertura</th><th>Mutación</th><th>Generador</th></tr></thead>
+<tbody id="mx"></tbody>
+</table>
+</div>
+<p class="s" style="margin-top:12px"><span class="y">●</span> obligatorio para certificar &nbsp; <span class="m">◐</span> obligatorio si el PR toca esa capa (mutación: si el riesgo es medio o alto) &nbsp; <span class="z">–</span> no aplica. En la rama <code>release/*</code> se suma regresión completa E2E y rendimiento para todo componente desplegable.</p>
+</div>
+</section>
+
+<section class="slide" id="v2" data-t="Capacidades v2">
+<div class="wrap">
+<h2>v2: de orquestado a autónomo con control</h2>
+<div class="g2">
+<dl class="tl">
+<dt>Mutación</dt><dd>Inyecta errores en las líneas cambiadas y verifica que alguna prueba los detecte: PIT, Stryker y un mutador propio para Python.</dd>
+<dt>Riesgo</dt><dd>Puntaje 0–100 por PR (tamaño, rutas críticas, esquema, historial de fixes) que decide qué suites corren y si las E2E van completas o solo <code>@smoke</code>.</dd>
+<dt class="k">Guardián</dt><dd>Bloquea PRs de agentes que eliminan aserciones o desactivan pruebas.</dd>
+<dt>Agentes E2E</dt><dd>Roles planner, generator y healer de Playwright; el healer solo repara localizadores.</dd>
+<dt>Inestables</dt><dd>Reintentos por stack; la prueba que pasa al reintentar no bloquea, pero abre ticket en Jira.</dd>
+<dt>Tablero</dt><dd>Diario en GitHub Pages: certificación, tiempos, cobertura, mutación y tendencia por repo.</dd>
+<dt>Datos</dt><dd>Datos sintéticos para SQLite (RUT válido, FK) y WireMock para dependencias externas.</dd>
+</dl>
+<div>
+<table class="kpi">
+<thead><tr><th>Capacidad (criterios de Gartner)</th><th>v1</th><th>v2</th></tr></thead>
+<tbody id="mat"></tbody>
+</table>
+<p class="s" style="margin-top:10px">Evaluación propia frente a los criterios con que Gartner compara las plataformas agénticas de QA (octubre de 2026).</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="slide" id="s12" data-t="Gobernanza">
+<div class="claret"><div class="wrap"><p>Los agentes proponen, los gates deterministas deciden y las personas aprueban.</p><small>Principio rector del modelo</small></div></div>
+<div class="wrap">
+<div class="g4">
+<div class="card"><h3>Mínimo privilegio</h3><p class="s">Agentes con permisos de lectura; toda escritura pasa por safe outputs. Cuenta de servicio Atlassian con alcances mínimos.</p></div>
+<div class="card"><h3>Humano en el ciclo</h3><p class="s">Ningún PR de agente se fusiona sin revisión, y el guardián bloquea si elimina aserciones o desactiva pruebas.</p></div>
+<div class="card"><h3>Secretos y red</h3><p class="s">Secretos solo en GitHub Secrets o OIDC, nunca en prompts. Red de agentes con lista de dominios permitidos.</p></div>
+<div class="card"><h3>Costo y auditoría</h3><p class="s"><code>gh aw logs</code> y <code>gh aw forecast</code> para consumo por repo; cada acción deja rastro en el PR y en Jira.</p></div>
+</div>
+</div>
+</section>
+
+<section class="slide" id="s13" data-t="Hoja de ruta">
+<div class="wrap">
+<h2>Adopción en cuatro fases, empezando con dos repos piloto</h2>
+<div class="rm" id="rm"></div>
+<div class="g4" style="margin-top:22px" id="rmd"></div>
+<p class="s" style="margin-top:12px">Duraciones propuestas; dependen del número de repos y de la madurez de pruebas actual.</p>
+</div>
+</section>
+
+<section class="slide" id="s14" data-t="KPIs">
+<div class="wrap">
+<h2>Cómo sabremos que funciona</h2>
+<table class="kpi stack">
+<thead><tr><th>Métrica</th><th>Cómo se mide</th><th>Meta propuesta</th></tr></thead>
+<tbody id="kpi"></tbody>
+</table>
+<p class="s" style="margin-top:12px">Metas de referencia para el piloto: se fijan definitivamente después de medir la línea base de las primeras dos semanas.</p>
+</div>
+</section>
+
+<section class="slide" id="s15" data-t="Próximos pasos">
+<div class="wrap">
+<h2>Próximos pasos</h2>
+<div class="g2">
+<div class="card">
+<h3>Esta semana</h3>
+<ul>
+<li>Elegir dos repos piloto: un backend con API y BD, y un front.</li>
+<li>Pedir al admin de Atlassian habilitar token de API en Rovo MCP y crear la cuenta de servicio.</li>
+<li>Instalar GitHub for Atlassian y acordar la convención de claves Jira.</li>
+</ul>
+</div>
+<div class="card">
+<h3>Primer mes</h3>
+<ul>
+<li>Crear <code>qa-platform</code> con <code>plan</code>, <code>suite</code>, <code>coverage-gate</code> y <code>certify</code>.</li>
+<li>Acordar con los equipos la política de cobertura por rama.</li>
+<li>Diseñar el agente Rovo QA Planner con 10 historias reales y medir la calidad de los casos.</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="field" style="margin-top:32px"><div class="wrap"><p style="font-size:clamp(22px,2.6vw,32px);font-weight:800;line-height:1.15;margin:0;max-width:30ch">De «QA certifica al final» a «cada PR llega certificado».</p></div></div>
+</section>
+
+</main>
+<div class="prog" id="prog" style="width:0"></div>
+<nav aria-label="Navegación de diapositivas">
+<span class="t">QA agéntico en GitHub</span>
+<select id="idx" aria-label="Ir a diapositiva"></select>
+<button type="button" id="prev" aria-label="Anterior">←</button>
+<span id="cnt">1 / 16</span>
+<button type="button" id="next" aria-label="Siguiente">→</button>
+<button type="button" id="fs">Pantalla completa</button>
+</nav>
+<script>
+{
+const $=id=>document.getElementById(id);
+const deck=$('deck'),slides=[...deck.querySelectorAll('.slide')];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cur=0;
+$('idx').innerHTML=slides.map((s,i)=>'<option value="'+i+'">'+(i+1)+'. '+s.dataset.t+'</option>').join('');
+const go=i=>{i=Math.max(0,Math.min(slides.length-1,i));deck.scrollTo({left:i*deck.clientWidth,behavior:reduce?'auto':'smooth'})};
+const upd=()=>{cur=Math.round(deck.scrollLeft/Math.max(1,deck.clientWidth));$('cnt').textContent=(cur+1)+' / '+slides.length;$('idx').value=cur;$('prog').style.width=((cur+1)/slides.length*100)+'%'};
+deck.addEventListener('scroll',()=>requestAnimationFrame(upd),{passive:true});
+const ro=new ResizeObserver(()=>{deck.scrollLeft=cur*deck.clientWidth});ro.observe(deck);
+$('prev').onclick=()=>go(cur-1);
+$('next').onclick=()=>go(cur+1);
+$('idx').onchange=e=>go(+e.target.value);
+$('fs').onclick=()=>{try{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();p&&p.catch&&p.catch(()=>{})}catch(e){}};
+document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('select,input,textarea'))return;const k=e.key;if(k==='ArrowRight'||k==='PageDown'||k===' '){e.preventDefault();go(cur+1)}else if(k==='ArrowLeft'||k==='PageUp'){e.preventDefault();go(cur-1)}else if(k==='Home'){go(0)}else if(k==='End'){go(slides.length-1)}});
+const m=/^#s(\d+)$/.exec(location.hash);if(m){requestAnimationFrame(()=>{deck.scrollLeft=(+m[1]-1)*deck.clientWidth;upd()})}
+upd();
+
+document.querySelectorAll('.cp').forEach(b=>b.addEventListener('click',()=>{const t=b.parentElement.querySelector('pre').textContent;try{navigator.clipboard.writeText(t).then(()=>{b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1600)},()=>{b.textContent='Seleccione y copie'})}catch(e){b.textContent='Seleccione y copie'}}));
+
+const techs=[
+{id:'java',n:'Java / Kotlin',det:'pom.xml · build.gradle(.kts)',tool:'JaCoCo (se inyecta si el build no lo declara)',cmd:'./mvnw verify · ./gradlew test jacocoTestReport',rep:'target/site/jacoco/jacoco.xml'},
+{id:'python',n:'Python',det:'pyproject.toml · requirements.txt (uv, Poetry o pip)',tool:'pytest-cov (coverage.py)',cmd:'python -m pytest --cov --cov-report=xml',rep:'coverage.xml'},
+{id:'angular',n:'Angular',det:'angular.json (reemplaza a node)',tool:'Vitest · Karma · Jest según el builder',cmd:'ng test --no-watch --coverage',rep:'coverage/**/lcov.info',ov:{main:[80,85],release:[75,80],develop:[70,80]}},
+{id:'node',n:'Node / otros JS',det:'package.json',tool:'Jest o Vitest (Istanbul / v8)',cmd:'npm test -- --coverage',rep:'coverage/lcov.info'},
+{id:'go',n:'Go',det:'go.mod',tool:'go test -cover',cmd:'go test ./... -coverprofile=coverage.out',rep:'coverage.out (se convierte)'},
+{id:'dotnet',n:'.NET (C#)',det:'*.sln · *.csproj',tool:'Coverlet',cmd:'dotnet test --collect:"XPlat Code Coverage"',rep:'**/coverage.cobertura.xml'},
+{id:'otra',n:'Otra (declarada en la política)',det:'markers definidos en stacks.<nombre>',tool:'La que genere LCOV, Cobertura o JaCoCo',cmd:'commands.coverage del stack',rep:'reports del stack'}];
+const ramas=[
+{id:'main',p:'main',g:85,n:90,gt:'85 %',mode:'Bloqueante',pm:'block',note:'Rama protegida: todos los agentes obligatorios en verde.'},
+{id:'release',p:'release/*',g:80,n:85,gt:'80 %',mode:'Bloqueante',pm:'block',note:'Suma regresión E2E completa y rendimiento.'},
+{id:'hotfix',p:'hotfix/*',g:null,n:80,gt:'No baja',mode:'Bloqueante',pm:'block',note:'La global no puede bajar respecto de main; foco en el diff.'},
+{id:'develop',p:'develop',g:75,n:80,gt:'75 %',mode:'Bloqueante',pm:'block',note:'Integración continua del equipo.'},
+{id:'feature',p:'feature/*',g:null,n:80,gt:'Informativa',mode:'Bloquea solo código nuevo',pm:'block-new-code',note:'La global se reporta; se exige el diff contra la base del PR.'}];
+$('tech').innerHTML=techs.map(t=>'<option value="'+t.id+'">'+t.n+'</option>').join('');
+$('rama').innerHTML=ramas.map(r=>'<option value="'+r.id+'">'+r.p+'</option>').join('');
+const kvRow=(k,v)=>{const dt=document.createElement('dt');dt.textContent=k;const dd=document.createElement('dd');dd.textContent=v;return [dt,dd]};
+const render=()=>{
+const t=techs.find(x=>x.id===$('tech').value);
+const eff=x=>{const o=t.ov&&t.ov[x.id];return o?Object.assign({},x,{g:o[0],n:o[1],gt:o[0]+' %'}):x};
+const r=eff(ramas.find(x=>x.id===$('rama').value));
+$('vg').textContent=r.gt;$('vn').textContent=r.n+' %';
+const kv=$('kv');kv.replaceChildren(...[['Detecta',t.det],['Herramienta',t.tool],['Comando',t.cmd],['Reporte',t.rep],['Modo',r.mode],['Regla',r.note+(t.ov&&t.ov[r.id]?' Umbral propio de '+t.n+'.':'')]].flatMap(a=>kvRow(a[0],a[1])));
+$('bars').innerHTML=ramas.map(eff).map(x=>'<div class="br'+(x.id===r.id?' on':'')+'" data-r="'+x.id+'"><code>'+x.p+'</code><div class="trk">'+(x.g?'<div class="bar g" style="width:'+x.g+'%"></div>':'<div class="bar x" style="width:100%"></div>')+'<div class="bar n" style="width:'+x.n+'%"></div></div></div>').join('');
+$('pol').textContent='# .qa/policy.yml resuelto para este caso\nstack: '+t.id+'\nbranch: "'+r.p+'"\ntool: '+t.tool+'\nreport: '+t.rep+'\nthresholds:\n  global: '+(r.g?r.g:(r.id==='hotfix'?'no-decrease':'report'))+'\n  new_code: '+r.n+'\nnew_code_vs: base-del-pr\nmode: '+r.pm+'\nexceptions: jira-approval';
+};
+$('tech').onchange=render;$('rama').onchange=render;
+$('bars').addEventListener('click',e=>{const b=e.target.closest('.br');if(b){$('rama').value=b.dataset.r;render()}});
+render();
+
+const Y='<span class="y">●</span>',M='<span class="m">◐</span>',Z='<span class="z">–</span>';
+const mx=[['API REST o GraphQL',[Y,M,Z,M,Y,Y,Y,Y,M,M]],['Microservicio o worker',[M,Y,Z,M,Y,Y,M,Y,M,M]],['Front web',[Z,M,Y,Z,Y,Y,Y,Y,M,M]],['Base de datos y esquemas',[Z,M,Z,Y,Y,M,Y,Z,Z,Z]],['Librería compartida',[Z,Z,Z,Z,Y,Y,Z,Y,Y,Y]],['Infraestructura (IaC)',[Z,Z,Z,Z,Y,Y,Z,Z,Z,Z]]];
+$('mx').innerHTML=mx.map(r=>'<tr><td>'+r[0]+'</td>'+r[1].map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('');
+
+const mat=[['Gobernanza de agentes','Alto','Alto'],['Trazabilidad','Alto','Alto'],['API, seguridad y BD','Medio-alto','Alto'],['Calidad real de las pruebas','Bajo','Alto'],['Predicción de riesgo','Bajo','Medio-alto'],['Mantenimiento de E2E','Bajo','Medio-alto'],['Datos y ambientes de prueba','Bajo','Medio'],['Observabilidad y tendencias','Bajo','Alto']];
+$('mat').innerHTML=mat.map(r=>'<tr><td data-l="Capacidad">'+r[0]+'</td><td data-l="v1">'+r[1]+'</td><td data-l="v2"><b>'+r[2]+'</b></td></tr>').join('');
+const ph=[{n:'Fundaciones',a:1,b:4,d:'Repo qa-platform, workflows reutilizables, validador de cobertura, GitHub for Atlassian.'},{n:'Agentes deterministas',a:5,b:8,d:'Seguridad, API, BD y front en los dos repos piloto, con checks requeridos.'},{n:'Agentes generativos',a:9,b:14,d:'Rovo QA Planner, generador de pruebas y revisor de prácticas con gh-aw.',c:1},{n:'Escalar',a:15,b:20,d:'Action Factory en todos los repos, matriz obligatoria, tablero de KPIs.'}];
+const W=20;
+$('rm').innerHTML=ph.map(p=>'<div class="ph"><div class="trk2"><div class="seg'+(p.c?' c':'')+'" style="left:'+((p.a-1)/W*100)+'%;width:'+((p.b-p.a+1)/W*100)+'%">'+p.n+'</div></div></div>').join('');
+$('rmd').innerHTML=ph.map(p=>'<div class="card"><h3>'+p.n+'</h3><small>Semanas '+p.a+'–'+p.b+(p.b===20?'+':'')+'</small><p class="s" style="color:var(--ink)">'+p.d+'</p></div>').join('');
+
+const kpi=[['Cobertura de código nuevo','diff-cover en cada PR','≥ 80 % en 95 % de los PR'],['Trazabilidad','Historias con casos generados y vinculados en Jira','≥ 90 %'],['Tiempo a certificación','PR abierto → check «certificado» (p90)','< 30 min'],['Defectos escapados','Bugs de producción por release, ligados a historia','−40 % en 2 trimestres'],['Seguridad','Hallazgos críticos o altos abiertos más de 7 días','0'],['Aporte de agentes','PRs de agentes aceptados / propuestos','≥ 60 %'],['Costo','Consumo por certificación (gh aw logs)','Presupuesto por repo']];
+$('kpi').innerHTML=kpi.map(r=>'<tr><td data-l="Métrica">'+r[0]+'</td><td data-l="Cómo se mide">'+r[1]+'</td><td data-l="Meta">'+r[2]+'</td></tr>').join('');
+}
+</script>
+</body>
+</html>

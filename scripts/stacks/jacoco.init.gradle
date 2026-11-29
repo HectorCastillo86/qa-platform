@@ -1,0 +1,14 @@
+// Init script de la plataforma QA: aplica JaCoCo a todo proyecto Java/Kotlin y exige el reporte XML.
+// Es idempotente: si el proyecto ya usa JaCoCo, solo asegura el XML.
+allprojects {
+    plugins.withId('java') {
+        apply plugin: 'jacoco'
+        tasks.withType(Test).configureEach { finalizedBy 'jacocoTestReport' }
+        tasks.matching { it.name == 'jacocoTestReport' }.configureEach {
+            reports {
+                xml.required = true
+                html.required = true
+            }
+        }
+    }
+}

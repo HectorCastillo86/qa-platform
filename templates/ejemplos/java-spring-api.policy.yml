@@ -1,0 +1,26 @@
+# Ejemplo: API Spring Boot (Maven, PostgreSQL + Flyway, contrato OpenAPI versionado).
+# Copie a .qa/policy.yml del repo y ajuste rutas.
+app:
+  start_command: docker compose -f docker-compose.ci.yml up -d --build --wait
+  base_url: http://localhost:8080
+  health_url: http://localhost:8080/actuator/health
+  openapi: src/main/resources/openapi.yaml
+  postman_collection: src/test/postman/pagos.postman_collection.json
+
+database:
+  engine: postgres
+  image: postgres:16
+  migrations: flyway
+  migrations_dir: src/main/resources/db/migration
+  tests_dir: src/test/resources/db/pgtap
+  explain_file: src/test/resources/db/consultas-criticas.sql
+  large_tables: [pagos, movimientos]
+
+perf:
+  script: perf/smoke.js
+
+coverage:
+  exclude: ["**/dto/**", "**/config/**", "**/entity/**", "**/*Application.java"]
+
+practices:
+  sqlfluff_dialect: postgres

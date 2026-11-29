@@ -1,0 +1,29 @@
+name: qa-finish
+description: Consolida los controles de la suite, sube el resultado y falla si hubo bloqueantes.
+inputs:
+  suite:
+    description: Nombre de la suite
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: result
+      shell: bash
+      env:
+        SUITE: ${{ inputs.suite }}
+      run: |
+        if qa result --suite "$SUITE"; then echo "failed=false" >> "$GITHUB_OUTPUT"; else echo "failed=true" >> "$GITHUB_OUTPUT"; fi
+    - uses: actions/upload-artifact@v4
+      with:
+        name: qa-result-${{ inputs.suite }}
+        path: ${{ runner.temp }}/qa-results/
+        if-no-files-found: warn
+        overwrite: true
+        retention-days: 30
+    - if: steps.result.outputs.failed == 'true'
+      shell: bash
+      env:
+        SUITE: ${{ inputs.suite }}
+      run: |
+        echo "::error::La suite $SUITE tiene controles bloqueantes fallidos. Revise el resumen del job."
+        exit 1

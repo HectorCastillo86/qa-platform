@@ -1,0 +1,83 @@
+name: qa-coverage-gate
+# Validador de cobertura: ejecuta las pruebas unitarias de cada stack con su herramienta nativa,
+# normaliza los reportes a Cobertura y aplica la política según la rama (origen y destino).
+on:
+  workflow_call:
+    inputs:
+      stacks:
+        type: string
+        required: true
+      stack-names:
+        type: string
+        required: true
+      toolchain:
+        type: string
+        required: true
+      base-ref:
+        type: string
+        default: ""
+      head-ref:
+        type: string
+        default: ""
+      platform-ref:
+        type: string
+        default: v1
+      platform-repo:
+        type: string
+        default: ""
+
+env:
+  QA_PLATFORM_REPO: ${{ inputs.platform-repo || format('{0}/qa-platform', github.repository_owner) }}
+  QA_STACKS: ${{ inputs.stacks }}
+  QA_BASE_REF: ${{ inputs.base-ref }}
+  QA_HEAD_REF: ${{ inputs.head-ref }}
+  QA_WORKFLOW_NAME: ${{ github.workflow }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  gate:
+    name: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.QA_PLATFORM_REPO }}
+          ref: ${{ inputs.platform-ref }}
+          path: .qa-platform
+          token: ${{ secrets.QA_PLATFORM_TOKEN || github.token }}
+      - uses: ./.qa-platform/.github/actions/bootstrap
+      - uses: ./.qa-platform/.github/actions/setup-stack
+        with:
+          stack-names: ${{ inputs.stack-names }}
+          toolchain: ${{ inputs.toolchain }}
+      - name: Pruebas unitarias con cobertura
+        run: qa exec-stack --suite cobertura --kind coverage --name "Pruebas unitarias"
+      - name: Pruebas inestables
+        if: always()
+        run: qa flaky-collect --suite cobertura
+      - name: Línea base de la rama destino
+        if: inputs.base-ref != ''
+        run: bash "$QA_PLATFORM_DIR/scripts/fetch-baseline.sh" qa-coverage-baseline "$QA_BASE_REF" "$RUNNER_TEMP/coverage-baseline"
+      - name: Validar política de cobertura
+        env:
+          QA_COVERAGE_BASELINE: ${{ runner.temp }}/coverage-baseline/coverage-baseline.json
+        run: |
+          qa coverage collect --out "$QA_RESULTS_DIR/cobertura/coverage.xml"
+          qa coverage gate --coverage "$QA_RESULTS_DIR/cobertura/coverage.xml"
+      - name: Publicar línea base
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-coverage-baseline
+          path: ${{ runner.temp }}/qa-results/cobertura/coverage-baseline.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 90
+      - if: always()
+        uses: ./.qa-platform/.github/actions/finish
+        with:
+          suite: cobertura

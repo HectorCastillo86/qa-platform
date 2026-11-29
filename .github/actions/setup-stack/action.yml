@@ -1,0 +1,43 @@
+name: qa-setup-stack
+description: Instala los toolchains de los stacks detectados por el plan (integrados y personalizados).
+inputs:
+  stack-names:
+    description: Arreglo JSON de stacks, ej. ["java","node"]
+    required: true
+  toolchain:
+    description: Objeto JSON con versiones por stack (policy.toolchain)
+    required: true
+runs:
+  using: composite
+  steps:
+    - if: contains(fromJson(inputs.stack-names), 'java')
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: ${{ fromJson(inputs.toolchain).java }}
+    - if: contains(fromJson(inputs.stack-names), 'node') || contains(fromJson(inputs.stack-names), 'angular')
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ fromJson(inputs.toolchain).node }}
+    - if: contains(fromJson(inputs.stack-names), 'python')
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ fromJson(inputs.toolchain).python }}
+    - if: contains(fromJson(inputs.stack-names), 'go')
+      uses: actions/setup-go@v5
+      with:
+        go-version: ${{ fromJson(inputs.toolchain).go }}
+        cache: false
+    - if: contains(fromJson(inputs.stack-names), 'dotnet')
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ fromJson(inputs.toolchain).dotnet }}
+    - if: contains(fromJson(inputs.stack-names), 'php')
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: ${{ fromJson(inputs.toolchain).php }}
+        coverage: pcov
+        tools: composer
+    - name: Toolchains de stacks personalizados (stacks.<stack>.setup)
+      shell: bash
+      run: qa setup-custom

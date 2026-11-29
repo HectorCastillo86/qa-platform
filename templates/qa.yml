@@ -1,0 +1,66 @@
+# Generado por Action Factory (__ORG__/qa-platform@__REF__). Toda la lógica vive en la plataforma.
+name: qa-certificacion
+
+on:
+  pull_request:
+  push:
+    branches: [main, master, develop, "release/**", "hotfix/**"]
+
+concurrency:
+  group: qa-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+  checks: write
+  pull-requests: write
+  security-events: write
+
+jobs:
+  plan:
+    uses: __ORG__/qa-platform/.github/workflows/plan.yml@__REF__
+    with:
+      platform-ref: __REF__
+    secrets: inherit
+
+  suites:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJson(needs.plan.outputs.suites) }}
+    uses: __ORG__/qa-platform/.github/workflows/suite.yml@__REF__
+    with:
+      suite: ${{ matrix.suite }}
+      stacks: ${{ needs.plan.outputs.stacks }}
+      stack-names: ${{ needs.plan.outputs.stack_names }}
+      toolchain: ${{ needs.plan.outputs.toolchain }}
+      base-ref: ${{ needs.plan.outputs.base_ref }}
+      risk-level: ${{ needs.plan.outputs.risk_level }}
+      platform-ref: __REF__
+    secrets: inherit
+
+  cobertura:
+    needs: plan
+    uses: __ORG__/qa-platform/.github/workflows/coverage-gate.yml@__REF__
+    with:
+      stacks: ${{ needs.plan.outputs.stacks }}
+      stack-names: ${{ needs.plan.outputs.stack_names }}
+      toolchain: ${{ needs.plan.outputs.toolchain }}
+      base-ref: ${{ needs.plan.outputs.base_ref }}
+      head-ref: ${{ needs.plan.outputs.head_ref }}
+      platform-ref: __REF__
+    secrets: inherit
+
+  certificar:
+    needs: [plan, suites, cobertura]
+    if: always()
+    uses: __ORG__/qa-platform/.github/workflows/certify.yml@__REF__
+    with:
+      suites: ${{ needs.plan.outputs.suites || '[]' }}
+      jira-key: ${{ needs.plan.outputs.jira_key }}
+      head-ref: ${{ needs.plan.outputs.head_ref }}
+      upstream-failed: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+      platform-ref: __REF__
+    secrets: inherit

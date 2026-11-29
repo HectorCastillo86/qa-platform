@@ -1,0 +1,20 @@
+# Ejemplo: aplicación Angular (Vitest o Karma, E2E con Playwright, Lighthouse CI).
+# El front se prueba contra su propio servidor (webServer de Playwright o script e2e:ci),
+# por lo que no necesita app.start_command salvo para DAST.
+app:
+  # Procesos en segundo plano: redirija su salida a un archivo para que el paso no quede esperando.
+  start_command: >-
+    npm ci && npx ng build &&
+    (nohup npx --yes http-server dist/portal/browser -p 4200 -s > /tmp/front.log 2>&1 &)
+  base_url: http://localhost:4200
+
+coverage:
+  by_stack:
+    angular:
+      branches:
+        main: { global: 80, new_code: 85 }
+        develop: { global: 70, new_code: 80 }
+  exclude: ["**/*.routes.ts", "**/environments/**", "src/main.ts", "src/app/app.config.ts"]
+
+security:
+  dast: true          # ZAP baseline sobre el build servido (informativo)

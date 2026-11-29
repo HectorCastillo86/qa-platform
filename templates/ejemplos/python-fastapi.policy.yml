@@ -1,0 +1,19 @@
+# Ejemplo: servicio FastAPI (uv o Poetry, PostgreSQL + Alembic, contrato generado por la app).
+app:
+  start_command: docker compose -f docker-compose.ci.yml up -d --build --wait
+  base_url: http://localhost:8000
+  health_url: http://localhost:8000/health
+  openapi_url: http://localhost:8000/openapi.json
+
+database:
+  engine: postgres
+  migrations: alembic
+  alembic_dir: "."
+  url_env: DATABASE_URL
+  alembic_url: postgresql+psycopg://postgres:qa@localhost:5432/qa
+
+perf:
+  script: perf/smoke.js
+
+coverage:
+  exclude: ["**/migrations/**", "**/alembic/**", "**/conftest.py", "**/settings*.py"]

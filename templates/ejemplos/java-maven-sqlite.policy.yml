@@ -1,0 +1,59 @@
+# .qa/policy.yml — Repo piloto: Java + Maven + Docker compose + SQLite, sin herramienta de migraciones.
+# Las líneas con «CONFIRMAR» dependen del repo; el resto funciona tal cual.
+
+project:
+  stacks: [{stack: java, dir: "."}]      # fija la tecnología (no detecta package.json ni scripts auxiliares)
+
+toolchain:
+  java: "21"                             # CONFIRMAR: igual a maven.compiler.release del pom
+
+# ── Aplicación efímera (API, DAST, rendimiento y esquema de la BD) ─────────
+app:
+  start_command: docker compose up -d --build --wait
+  base_url: http://localhost:8080                       # CONFIRMAR: puerto publicado en el compose
+  health_url: http://localhost:8080/actuator/health     # CONFIRMAR: requiere spring-boot-starter-actuator
+  startup_timeout: 240
+  openapi_url: http://localhost:8080/v3/api-docs        # si usa springdoc-openapi; si no, borre la línea
+
+# ── Base de datos SQLite ──────────────────────────────────────────────────
+database:
+  engine: sqlite
+  sqlite:
+    # auto: si existe schema.sql lo usa (Spring con spring.sql.init.mode=always);
+    # si no, levanta la app y copia la base que crea (Hibernate ddl-auto).
+    schema_source: auto
+    schema_file: src/main/resources/schema.sql
+    data_file: src/main/resources/data.sql
+    compose_service: app                 # CONFIRMAR: nombre del servicio en docker-compose.yml
+    container_path: /data/app.db         # CONFIRMAR: ruta del .db dentro del contenedor (ver spring.datasource.url)
+    # Sin migraciones: bloquea cambios que rompen la base existente (columna eliminada, cambio de tipo,
+    # NOT NULL sin DEFAULT…) y advierte los que exigen un script manual (tabla o columna nueva).
+    schema_changes: block_destructive
+    seed_rows: 2000                      # datos sintéticos para revisar planes de consulta con volumen
+  checks_file: src/test/resources/qa/reglas-datos.sql          # opcional: SELECT que deben devolver 0 filas
+  explain_file: src/test/resources/qa/consultas-criticas.sql   # opcional: consultas que deben usar índice
+
+# ── Cobertura ─────────────────────────────────────────────────────────────
+# JaCoCo se inyecta si el pom no lo tiene. Umbrales por defecto: main 85/90, develop 75/80, feature 80 en código nuevo.
+# Primeras 2 semanas del piloto (medir la línea base sin bloquear), descomente:
+# coverage:
+#   branches:
+#     main:      { global: report, new_code: 80, mode: block-new-code }
+#     develop:   { global: report, new_code: 80, mode: block-new-code }
+coverage:
+  exclude: ["**/dto/**", "**/config/**", "**/entity/**", "**/*Application.java"]
+
+# ── Riesgo y mutación ─────────────────────────────────────────────────────
+risk:
+  critical_paths: []                     # CONFIRMAR: carpetas del dominio crítico, ej. ["**/pagos/**"]
+mutation:
+  min_score: 60
+  blocking: false                        # medir 2–4 semanas antes de bloquear
+# Para la mutación en Java agregue al pom (build > plugins):
+#   org.pitest:pitest-maven:1.30.2 con la dependencia org.pitest:pitest-junit5-plugin:1.2.3
+
+# ── Seguridad y rendimiento ───────────────────────────────────────────────
+security:
+  dast: true                             # ZAP baseline sobre la app levantada (informativo)
+# perf:
+#   script: perf/smoke.js                # k6; copie templates/perf/smoke.js y ajuste la ruta

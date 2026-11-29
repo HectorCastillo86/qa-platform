@@ -1,0 +1,300 @@
+# Política por defecto de la plataforma QA.
+# Cada repo puede sobrescribir cualquier clave en .qa/policy.yml (se combina en profundidad).
+version: 1
+
+toolchain:
+  java: "21"
+  node: "22"            # también lo usa angular (Angular 21 requiere Node 20.19+ o 22.12+)
+  python: "3.12"
+  go: "stable"
+  dotnet: "8.0.x"
+  php: "8.3"
+
+project:
+  stacks: []          # vacío = autodetectar. Ej: [{stack: java, dir: "."}, {stack: node, dir: web}]
+  ignore_stacks: []   # ej: [node] si package.json solo trae herramientas de commit
+
+jira:
+  require_key: true
+  key_pattern: "[A-Z][A-Z0-9]+-[0-9]+"
+  transitions:
+    certified: "Certificada"
+    rejected: "Rechazada"
+  transition_on: [pull_request]
+
+# Aplicación efímera para API, DAST y rendimiento (opcional).
+app:
+  start_command: ""     # ej: docker compose -f docker-compose.ci.yml up -d --build --wait
+  base_url: ""          # ej: http://localhost:8080
+  health_url: ""        # ej: http://localhost:8080/actuator/health
+  startup_timeout: 180
+  openapi: ""           # contrato versionado, ej: api/openapi.yaml (permite detectar cambios incompatibles)
+  openapi_url: ""       # o el contrato generado por la app, ej: http://localhost:8080/v3/api-docs (springdoc), /openapi.json (FastAPI)
+  postman_collection: ""
+
+# Suites y cuándo se activan (globs sobre archivos cambiados en el PR).
+suites:
+  api:
+    requires: [app.openapi, app.openapi_url]
+    paths: ["src/**", "api/**", "app/**", "**/*openapi*"]
+  servicios:
+    paths: ["src/**", "app/**", "internal/**", "pkg/**", "lib/**", "**/pom.xml", "**/build.gradle*", "**/package.json", "**/go.mod", "**/*.csproj", "**/pyproject.toml", "**/composer.json"]
+  front:
+    paths: ["web/**", "frontend/**", "src/app/**", "**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.html", "**/*.scss", "**/*.css", "**/playwright.config.*"]
+  bd:
+    requires: database.engine
+    paths: ["db/**", "**/migrations/**", "**/migration/**", "**/changelog/**", "**/alembic/**", "**/*.sql",
+            "**/entity/**", "**/entities/**", "**/model/**", "**/domain/**", "**/application*.properties", "**/application*.yml"]
+  seguridad:
+    always: true
+  practicas:
+    always: true
+  mutacion:
+    min_risk: medio                 # en riesgo bajo no corre (ahorra minutos de CI)
+    paths: ["src/**", "app/**", "lib/**", "**/*.py", "**/*.java", "**/*.kt", "**/*.ts", "**/*.js"]
+  rendimiento:
+    requires: perf.script
+    paths: ["src/**", "api/**", "app/**", "perf/**"]
+
+coverage:
+  resolve: strictest          # strictest = regla más exigente entre rama origen y destino | head | base
+  branches:
+    main:        { global: 85, new_code: 90, mode: block }
+    master:      { global: 85, new_code: 90, mode: block }
+    "release/*": { global: 80, new_code: 85, mode: block }
+    "hotfix/*":  { global: no-decrease, new_code: 80, mode: block }
+    develop:     { global: 75, new_code: 80, mode: block }
+    "feature/*": { global: report, new_code: 80, mode: block-new-code }
+  default:       { global: report, new_code: 80, mode: block-new-code }
+  # Umbrales por tecnología: se combinan sobre «branches» solo para los archivos de ese stack.
+  by_stack:
+    angular:
+      branches:
+        main:        { global: 80, new_code: 85 }
+        master:      { global: 80, new_code: 85 }
+        "release/*": { global: 75, new_code: 80 }
+        develop:     { global: 70, new_code: 80 }
+  no_decrease_tolerance: 0.1
+  exclude:
+    - "**/generated/**"
+    - "**/migrations/**"
+    - "**/test/**"
+    - "**/tests/**"
+    - "**/__tests__/**"
+    - "**/*.test.*"
+    - "**/*.spec.*"
+    - "**/*_test.go"
+    - "**/.venv/**"
+    - "**/site-packages/**"
+    - "**/environments/**"
+    - "**/main.ts"
+    - "**/*.module.ts"
+    - "**/*Application.java"
+  exceptions:
+    label: qa-excepcion-cobertura
+    body_pattern: "Excepci[oó]n-QA:\\s*([A-Z][A-Z0-9]+-[0-9]+)"
+    approved_statuses: ["Aprobada", "Approved", "Done", "Listo"]
+
+database:
+  engine: ""                      # postgres | sqlite
+  image: "postgres:16"
+  pgtap_package: "postgresql-16-pgtap"
+  migrations: flyway              # flyway | liquibase | alembic
+  migrations_dir: "db/migrations"
+  liquibase_changelog: "db/changelog/db.changelog-master.yaml"
+  alembic_dir: "."                # carpeta con alembic.ini
+  url_env: DATABASE_URL           # variable que lee alembic/env.py
+  alembic_url: "postgresql://postgres:qa@localhost:5432/qa"   # use postgresql+asyncpg://... si su env.py es asíncrono
+  tests_dir: "db/tests"           # pruebas pgTAP (*.sql)
+  explain_file: ""                # SQL con consultas críticas separadas por ;
+  large_tables: []                # tablas donde un recorrido completo bloquea (vacío = todas)
+  checks_file: ""                 # reglas de datos: SELECT que deben devolver 0 filas, separadas por ;
+  sqlite:
+    schema_source: auto           # auto | file (schema.sql) | app (copia la base desde el contenedor)
+    schema_file: src/main/resources/schema.sql
+    data_file: src/main/resources/data.sql
+    init_runs_every_start: true   # spring.sql.init.mode=always ejecuta los scripts en cada arranque
+    require_idempotent_init: true
+    compose_file: ""              # vacío = docker-compose.yml / compose.yaml por defecto
+    compose_service: app
+    container_path: /data/app.db  # ruta del archivo SQLite dentro del contenedor
+    schema_changes: block_destructive   # block_destructive | block_all | report
+    seed_rows: 2000               # filas sintéticas por tabla para revisar planes de consulta (0 = no)
+    config_globs: ["src/main/resources/application*.properties", "src/main/resources/application*.yml", "src/main/resources/application*.yaml", "**/src/main/resources/application*.properties", "**/src/main/resources/application*.yml"]
+
+security:
+  severity: "CRITICAL,HIGH"
+  trivy_blocking: true
+  semgrep_config: "p/default"
+  dast: true
+  dast_blocking: false
+  checkov: false
+
+perf:
+  script: ""                      # ej: perf/smoke.js (k6)
+  max_p95_regression_pct: 10
+
+practices:
+  sqlfluff_dialect: ""            # ej: postgres
+
+# ── Riesgo del cambio: decide suites (min_risk) y profundidad de E2E (smoke en riesgo bajo) ──
+risk:
+  levels: { medio: 30, alto: 60 }
+  weights: { size: 25, spread: 10, critical: 25, no_tests: 15, schema: 20, hotspots: 15 }
+  size_lines_for_max: 400
+  critical_paths: []              # ej: ["**/pagos/**", "**/auth/**", "**/security/**"]
+  schema_globs: ["**/migrations/**", "**/migration/**", "**/schema.sql", "**/*.sql", "**/application*.properties", "**/application*.yml", "**/entity/**"]
+  ignore_globs: ["**/*.md", "docs/**", ".github/**", ".qa/**"]
+  test_globs: ["**/test/**", "**/tests/**", "**/__tests__/**", "**/e2e/**", "**/*.spec.*", "**/*.test.*",
+               "**/*Test.java", "**/*Tests.java", "**/*IT.java", "**/test_*.py", "**/*_test.py", "**/*_test.go"]
+  history_days: 180
+  fix_pattern: "(?i)\\b(fix|bug|hotfix|corrige|arregla)"
+  hotspot_fixes: 2
+
+# ── Guardián de pruebas: aserciones eliminadas y pruebas desactivadas (bloquea en PRs de agentes) ──
+guard:
+  agent_labels: [qa-agente]
+  agent_branch_prefixes: ["qa/", "copilot/", "agent/", "claude/"]
+  assert_pattern: "\\b(assert\\w*|expect|verify|should)\\b|\\.to(Be|Equal|Have|Contain|Throw)"
+  skip_pattern: "@Disabled|@Ignore|pytest\\.mark\\.skip|\\b(xit|xdescribe|it\\.skip|test\\.skip|describe\\.skip|test\\.fixme)\\b|\\.skip\\("
+
+# ── Pruebas de mutación sobre las líneas cambiadas ──
+mutation:
+  min_score: 60
+  blocking: false                 # súbalo a true después de calibrar con el equipo
+  max_mutants: 60                 # Python: tope de mutantes por PR
+  budget_minutes: 15
+  per_mutant_seconds: 120
+  exclude: ["**/tests/**", "**/test/**", "**/test_*.py", "**/*_test.py", "**/conftest.py", "**/migrations/**", "**/alembic/**"]
+  by_stack: {}                    # ej: { java: { min_score: 70, blocking: true } }
+
+# ── Pruebas inestables ──
+flaky:
+  blocking: false
+  jira_project: ""                # vacío = el proyecto de la clave Jira del PR
+  issue_type: Bug
+  max_tickets_per_run: 10
+  junit_globs: ["**/target/surefire-reports/TEST-*.xml", "**/target/failsafe-reports/TEST-*.xml",
+                "**/build/test-results/**/TEST-*.xml"]
+
+# ── Servicios simulados (WireMock) para la app efímera ──
+mocks:
+  wiremock_dir: ""                # ej: src/test/resources/wiremock (con mappings/ y __files/)
+  port: 8089                      # en compose, apunte la app a http://host.docker.internal:8089
+
+certification:
+  required_suites: [plan, cobertura, seguridad, practicas]
+
+# Imágenes de herramientas. Fije por digest en producción.
+images:
+  gitleaks: "zricethezav/gitleaks:v8.21.2"
+  trivy: "aquasec/trivy:0.58.1"
+  semgrep: "semgrep/semgrep:1.100.0"
+  checkov: "bridgecrew/checkov:latest"
+  wiremock: "wiremock/wiremock:3.9.1"
+  oasdiff: "tufin/oasdiff:latest"
+  schemathesis: "schemathesis/schemathesis:stable"
+  zap: "ghcr.io/zaproxy/zaproxy:stable"
+  k6: "grafana/k6:0.55.0"
+  flyway: "flyway/flyway:10"
+  liquibase: "liquibase/liquibase:4.29"
+
+# Tecnologías. Para agregar una nueva: docs/agregar-tecnologia.md
+#   markers   archivos que la identifican        replaces  stacks que reemplaza en el mismo directorio
+#   setup     instalación del toolchain si no tiene acción integrada
+#   prepare   se ejecuta antes de cada comando   reports   globs de reportes de cobertura
+#   commands  coverage | integration | e2e | lighthouse | build | lint | typecheck (salir con 78 = no aplica)
+stacks:
+  java:
+    markers: [pom.xml, build.gradle, build.gradle.kts]
+    source_roots: [src/main/java, src/main/kotlin]
+    reports:
+      - "target/site/jacoco/jacoco.xml"
+      - "**/target/site/jacoco/jacoco.xml"
+      - "build/reports/jacoco/test/jacocoTestReport.xml"
+      - "**/build/reports/jacoco/test/jacocoTestReport.xml"
+    commands:
+      coverage: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/java-coverage.sh"' }
+      integration: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/java-integration.sh"' }
+      lint: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/java-lint.sh"' }
+      mutation: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/java-mutation.sh"' }
+    mutation_reports: ["target/pit-reports/mutations.xml", "**/target/pit-reports/mutations.xml",
+                       "build/reports/pitest/mutations.xml", "**/build/reports/pitest/mutations.xml"]
+  python:
+    markers: [pyproject.toml, requirements.txt, setup.py]
+    prepare: 'source "$QA_PLATFORM_DIR/scripts/stacks/python-env.sh"'
+    reports: ["coverage.xml"]
+    commands:
+      coverage:
+        run: >-
+          PYTHONPATH="$QA_PLATFORM_DIR/plugins${PYTHONPATH:+:$PYTHONPATH}"
+          pyrun_with "pytest pytest-cov pytest-rerunfailures"
+          python -m pytest --cov --cov-report=xml:coverage.xml --reruns 2 -p qa_flaky_pytest
+      integration:
+        run: 'pyrun_with "pytest" python -m pytest -m integration || { rc=$?; [ "$rc" -eq 5 ] && exit 78; exit "$rc"; }'
+      typecheck:
+        run: |
+          if grep -qs '\[tool.mypy\]' pyproject.toml || [ -f mypy.ini ]; then pyrun_with "mypy" mypy .
+          else echo "mypy no configurado"; exit 78; fi
+      lint:
+        prepare: false
+        run: 'python -m pip install -q ruff && ruff check .'
+      mutation:
+        run: >-
+          QA_MUTATION_TEST_CMD='pyrun_with "pytest" python -m pytest -x -q -p no:cacheprovider'
+          QA_MUTATION_COMPILE_CMD='pyrun_with "" python -m py_compile'
+          qa mutation-python
+  angular:
+    markers: [angular.json]
+    replaces: [node]
+    prepare: "npm ci"
+    reports: ["coverage/**/lcov.info"]
+    commands:
+      coverage: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/angular-coverage.sh"' }
+      build: { run: "npx ng build --configuration production" }
+      e2e: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/web-e2e.sh"' }
+      lighthouse:
+        when: ["lighthouserc.*", ".lighthouserc.*"]
+        run: "npx --yes @lhci/cli@0.14.0 autorun"
+      lint: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/angular-lint.sh"', prepare: true }
+      mutation: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/web-mutation.sh"' }
+    mutation_reports: ["reports/mutation/mutation.json"]
+  node:
+    markers: [package.json]
+    prepare: "npm ci"
+    reports: ["coverage/lcov.info", "coverage/cobertura-coverage.xml"]
+    commands:
+      coverage: { run: "npm test -- --coverage" }
+      integration: { run: "npm run test:integration --if-present" }
+      build: { run: "npm run build --if-present" }
+      e2e: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/web-e2e.sh"' }
+      lighthouse:
+        when: ["lighthouserc.*", ".lighthouserc.*"]
+        run: "npx --yes @lhci/cli@0.14.0 autorun"
+      lint: { run: "npm run lint --if-present" }
+      mutation: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/web-mutation.sh"' }
+    mutation_reports: ["reports/mutation/mutation.json"]
+  go:
+    markers: [go.mod]
+    prepare: "go mod download"
+    reports: ["coverage.out"]
+    commands:
+      coverage: { run: "go test ./... -covermode=count -coverprofile=coverage.out" }
+      integration: { run: "go test -tags=integration ./..." }
+      lint: { run: "go vet ./... && test -z \"$(gofmt -l .)\"" }
+  dotnet:
+    markers: ["*.sln", "*.csproj"]
+    prepare: "dotnet restore"
+    reports: ["TestResults/**/coverage.cobertura.xml", "**/TestResults/**/coverage.cobertura.xml"]
+    commands:
+      coverage: { run: "dotnet test --no-restore --collect:\"XPlat Code Coverage\" --results-directory ./TestResults" }
+      integration: { run: "dotnet test --no-restore --filter Category=Integration" }
+      lint: { run: "dotnet format --verify-no-changes" }
+  php:
+    markers: [composer.json]
+    prepare: "composer install --no-interaction --no-progress"
+    reports: ["coverage.xml"]
+    commands:
+      coverage: { run: "vendor/bin/phpunit --coverage-cobertura=coverage.xml" }
+      integration: { run: "vendor/bin/phpunit --group integration" }
+      lint: { run: "if [ -x vendor/bin/phpcs ]; then vendor/bin/phpcs; fi" }

@@ -1,0 +1,22 @@
+# Referencia de compose para la app Spring Boot con SQLite.
+# Lo importante para la certificación: healthcheck (para --wait) y el .db en un volumen.
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      # foreign_keys: SQLite no aplica FOREIGN KEY sin esto. busy_timeout + WAL: escrituras concurrentes.
+      SPRING_DATASOURCE_URL: "jdbc:sqlite:/data/app.db?foreign_keys=on&busy_timeout=5000&journal_mode=WAL"
+    volumes:
+      - app-data:/data
+    healthcheck:
+      # La imagen necesita curl o wget; con imágenes distroless use un endpoint TCP o quite --wait.
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+volumes:
+  app-data:

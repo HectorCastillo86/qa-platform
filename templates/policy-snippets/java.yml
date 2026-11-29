@@ -1,0 +1,26 @@
+
+# ─── Java (Maven / Gradle) ───────────────────────────────────────────────
+# Cobertura: si el build no declara JaCoCo, la plataforma lo inyecta (Maven por línea de comandos,
+# Gradle con init script). Si el pom define <argLine> en Surefire, incluya @{argLine} para no perder el agente.
+# Integración: Failsafe (*IT.java) en Maven o tarea integrationTest en Gradle; si no existen, se omite.
+# Prácticas: se ejecutan Checkstyle, SpotBugs y PMD solo si el proyecto ya los configura.
+# Mutación: agregue pitest-maven 1.30.2 + pitest-junit5-plugin 1.2.3 al pom (ver docs/mejoras-v2.md).
+# risk:
+#   critical_paths: ["**/pagos/**", "**/security/**"]
+#
+# app:                                                     # Spring Boot con docker compose
+#   start_command: docker compose -f docker-compose.ci.yml up -d --build --wait
+#   base_url: http://localhost:8080
+#   health_url: http://localhost:8080/actuator/health
+#   openapi: src/main/resources/openapi.yaml              # contrato versionado (contract-first), o bien:
+#   openapi_url: http://localhost:8080/v3/api-docs        # springdoc
+# database:                                                # SQLite sin migraciones: ver docs/sqlite-sin-migraciones.md
+#   engine: sqlite                                         # y templates/ejemplos/java-maven-sqlite.policy.yml
+#   sqlite: { compose_service: app, container_path: /data/app.db }
+# database:
+#   engine: postgres
+#   migrations: flyway                                     # o liquibase
+#   migrations_dir: src/main/resources/db/migration
+#   tests_dir: src/test/resources/db/pgtap
+# coverage:
+#   exclude: ["**/dto/**", "**/config/**", "**/entity/**"]

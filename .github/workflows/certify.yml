@@ -1,0 +1,106 @@
+name: qa-certify
+# Consolida los resultados, decide el veredicto, comenta el PR y publica la evidencia en Jira.
+# El check «certificar / veredicto» es el que exige la protección de rama.
+on:
+  workflow_call:
+    inputs:
+      suites:
+        description: JSON de suites planificadas
+        type: string
+        default: "[]"
+      jira-key:
+        type: string
+        default: ""
+      head-ref:
+        type: string
+        default: ""
+      upstream-failed:
+        type: boolean
+        default: false
+      platform-ref:
+        type: string
+        default: v1
+      platform-repo:
+        type: string
+        default: ""
+
+env:
+  QA_PLATFORM_REPO: ${{ inputs.platform-repo || format('{0}/qa-platform', github.repository_owner) }}
+  QA_HEAD_REF: ${{ inputs.head-ref }}
+
+jobs:
+  veredicto:
+    name: veredicto
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.QA_PLATFORM_REPO }}
+          ref: ${{ inputs.platform-ref }}
+          path: .qa-platform
+          token: ${{ secrets.QA_PLATFORM_TOKEN || github.token }}
+      - uses: ./.qa-platform/.github/actions/bootstrap
+      - name: Descargar resultados
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: qa-result-*
+          path: ${{ runner.temp }}/qa-all
+      - id: cert
+        name: Decidir certificación
+        env:
+          SUITES: ${{ inputs.suites }}
+          UPSTREAM: ${{ inputs.upstream-failed }}
+          JIRA_KEY: ${{ inputs.jira-key }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/qa-all"
+          qa certify --results-dir "$RUNNER_TEMP/qa-all" --suites "$SUITES" \
+            --upstream-failed "$UPSTREAM" --out-dir "$RUNNER_TEMP/qa-evidencia" --jira-key "$JIRA_KEY"
+      - name: Comentar en el PR
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/github-script@v7
+        env:
+          EVIDENCE: ${{ runner.temp }}/qa-evidencia/evidencia.md
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync(process.env.EVIDENCE, 'utf8');
+            const marker = '<!-- qa-certificacion -->';
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+            const previous = comments.find(c => c.body && c.body.includes(marker));
+            if (previous) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: previous.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+      - name: Publicar evidencia en Jira
+        if: inputs.jira-key != ''
+        continue-on-error: true
+        env:
+          JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL || secrets.JIRA_BASE_URL }}
+          JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          JIRA_KEY: ${{ inputs.jira-key }}
+          VERDICT: ${{ steps.cert.outputs.verdict }}
+        run: qa jira-publish --key "$JIRA_KEY" --verdict "$VERDICT" --body-file "$RUNNER_TEMP/qa-evidencia/jira.txt"
+      - name: Paquete de evidencia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-evidencia
+          path: |
+            ${{ runner.temp }}/qa-evidencia/
+            ${{ runner.temp }}/qa-all/
+          overwrite: true
+          retention-days: 90
+      - name: Veredicto
+        env:
+          VERDICT: ${{ steps.cert.outputs.verdict }}
+        run: |
+          echo "Veredicto: $VERDICT"
+          test "$VERDICT" = "certificado"

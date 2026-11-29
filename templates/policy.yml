@@ -1,0 +1,37 @@
+# Política local del repo. Solo declare lo que cambia respecto de qa-platform/policy/defaults.yml.
+# Stacks detectados al instalar:
+__STACKS__
+
+# project:
+#   stacks: [{stack: java, dir: "."}, {stack: node, dir: web}]   # fija los stacks en vez de autodetectar
+#   ignore_stacks: [node]
+
+# Aplicación efímera para API, DAST y rendimiento
+# app:
+#   start_command: docker compose -f docker-compose.ci.yml up -d --build --wait
+#   base_url: http://localhost:8080
+#   health_url: http://localhost:8080/actuator/health
+#   openapi: api/openapi.yaml
+#   postman_collection: tests/postman/coleccion.json
+
+# Base de datos
+# database:
+#   engine: postgres
+#   migrations: flyway            # o liquibase
+#   migrations_dir: src/main/resources/db/migration
+#   tests_dir: db/tests
+#   explain_file: db/consultas-criticas.sql
+#   large_tables: [pagos, movimientos]
+
+# Rendimiento
+# perf:
+#   script: perf/smoke.js
+
+# Umbrales propios (se combinan con los de la plataforma)
+# coverage:
+#   branches:
+#     main: { global: 80, new_code: 90, mode: block }
+#   exclude: ["**/dto/**", "**/config/**"]
+
+# practices:
+#   sqlfluff_dialect: postgres

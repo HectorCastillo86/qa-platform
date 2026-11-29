@@ -1,0 +1,7 @@
+# Ruleset por defecto para contratos OpenAPI. Un repo puede traer su propio .spectral.yaml.
+extends: ["spectral:oas"]
+rules:
+  operation-operationId: error
+  operation-description: warn
+  operation-tags: warn
+  oas3-unused-component: warn

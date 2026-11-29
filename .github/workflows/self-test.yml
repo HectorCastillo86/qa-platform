@@ -1,0 +1,25 @@
+name: self-test
+# Pruebas de la propia plataforma: CLI, workflows y scripts.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pytest actionlint-py shellcheck-py
+      - name: Pruebas del CLI qa
+        run: python -m pytest -q
+      - name: Shellcheck
+        run: shellcheck scripts/*.sh scripts/stacks/*.sh
+      - name: Actionlint
+        run: actionlint .github/workflows/*.yml templates/qa.yml templates/qa-jira-relay.yml

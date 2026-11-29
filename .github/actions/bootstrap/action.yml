@@ -1,0 +1,24 @@
+name: qa-bootstrap
+description: Prepara el CLI qa de la plataforma (debe existir el checkout en .qa-platform).
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: |
+        set -euo pipefail
+        QA_PY="$(command -v python)"
+        PLATFORM="$GITHUB_WORKSPACE/.qa-platform"
+        "$QA_PY" -m pip install --quiet --disable-pip-version-check -r "$PLATFORM/requirements.txt"
+        mkdir -p "$RUNNER_TEMP/qa-bin" "$RUNNER_TEMP/qa-results"
+        printf '#!/usr/bin/env bash\nPYTHONPATH="%s${PYTHONPATH:+:$PYTHONPATH}" exec "%s" -m qa "$@"\n' "$PLATFORM" "$QA_PY" > "$RUNNER_TEMP/qa-bin/qa"
+        chmod +x "$RUNNER_TEMP/qa-bin/qa"
+        echo "$RUNNER_TEMP/qa-bin" >> "$GITHUB_PATH"
+        {
+          echo "QA_PY=$QA_PY"
+          echo "QA_PLATFORM_DIR=$PLATFORM"
+          echo "QA_RESULTS_DIR=$RUNNER_TEMP/qa-results"
+        } >> "$GITHUB_ENV"
+        if [ -d "$GITHUB_WORKSPACE/.git" ]; then echo ".qa-platform/" >> "$GITHUB_WORKSPACE/.git/info/exclude"; fi
