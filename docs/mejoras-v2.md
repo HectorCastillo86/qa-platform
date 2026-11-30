@@ -22,7 +22,7 @@ cubierta pero no verificada. El puntaje se calcula **solo sobre las líneas camb
 
 | Tecnología | Herramienta | Requisito |
 |---|---|---|
-| Java | PIT (`pitest-maven` 1.30.2 + `pitest-junit5-plugin` 1.2.3) | Agregar el plugin al pom; el mensaje del control trae el bloque XML |
+| Java | PIT (`pitest-maven` 1.30.2 + `pitest-junit5-plugin` 1.2.3) | Agregar el plugin al pom; el mensaje del control trae el bloque XML. No fije `targetClasses` ni `targetTests` en el pom: la configuración del pom tiene prioridad sobre los `-D` con que la plataforma pasa las clases cambiadas |
 | Python | Mutador integrado (AST) | Ninguno: usa el entorno uv/Poetry/pip del proyecto |
 | Angular / JS | Stryker | `npx stryker init` y versionar `stryker.config.*` |
 
@@ -36,7 +36,9 @@ mutation:
   by_stack: { java: { min_score: 70 } }
 ```
 
-La suite corre solo en PR y con riesgo medio o alto (`suites.mutacion.min_risk`). Los mutantes que no
+La suite corre solo en PR y con riesgo medio o alto (`suites.mutacion.min_risk`). Si la herramienta
+falla (configuración, versiones), el control queda como advertencia: lo que bloquea es el puntaje, y solo
+con `blocking: true`. Los mutantes que no
 compilan con el Python del proyecto se descartan para no inflar el puntaje.
 
 ## Riesgo del cambio
