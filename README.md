@@ -140,13 +140,17 @@ resumen del job, en el comentario del PR y en el artefacto `qa-evidencia`.
 
 ## Agentes generativos (gh-aw)
 
-`templates/agentes/` trae tres workflows de GitHub Agentic Workflows:
+`templates/agentes/` trae cinco workflows de GitHub Agentic Workflows (catálogo completo de agentes
+y skills en [`docs/agentes.md`](docs/agentes.md)):
 
 - `qa-brechas-de-pruebas.md`: escribe pruebas para líneas nuevas sin cubrir y criterios sin prueba, y abre un PR.
 - `qa-revisor-practicas.md`: revisa el diff contra la guía del equipo.
 - `qa-explicador-fallas.md`: explica por qué se rechazó la certificación.
 - `qa-e2e-generador.md`: planifica y escribe E2E de Playwright desde los escenarios `@front` de la historia.
 - `qa-e2e-healer.md`: repara localizadores y esperas de E2E rotas, sin tocar aserciones.
+
+Cada agente carga las skills de `skills/` que necesita (campo `skills:` del frontmatter): convenciones
+de pruebas por stack, mutación, E2E, rúbrica de revisión y catálogo de fallas conocidas.
 
 Todos etiquetan sus PRs con `qa-agente`: el guardián de pruebas bloquea cualquier PR de agente que
 elimine aserciones o desactive pruebas.

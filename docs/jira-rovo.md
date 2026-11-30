@@ -50,6 +50,9 @@ Créelo en Rovo (Studio o el creador de agentes de su sitio) con estos datos:
 - **Descripción:** Convierte criterios de aceptación en casos de prueba Gherkin trazables.
 - **Conocimiento:** el proyecto Jira y el espacio de Confluence con reglas de negocio.
 - **Acciones:** leer y comentar work items; crear work items de tipo Test (Xray/Zephyr) si los usa.
+- **Guía detallada:** al final de las instrucciones de abajo, pegue el cuerpo de
+  [`skills/qa-casos-gherkin/SKILL.md`](../skills/qa-casos-gherkin/SKILL.md) (sin el bloque `---` inicial).
+  Es la misma skill que usan los agentes de GitHub para leer los escenarios, así ambos lados hablan igual.
 
 **Instrucciones:**
 

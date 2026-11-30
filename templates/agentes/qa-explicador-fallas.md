@@ -12,6 +12,9 @@ permissions:
   actions: read
   pull-requests: read
 engine: copilot
+# Skills de qa-platform; gh aw compile fija la referencia a un commit.
+skills:
+  - __ORG__/qa-platform/skills/qa-diagnostico-certificacion@__REF__
 network:
   allowed: [defaults, github]
 tools:
@@ -25,6 +28,7 @@ safe-outputs:
 # Explicador de fallas de certificación
 
 La ejecución `${{ github.event.workflow_run.id }}` de `qa-certificacion` terminó rechazada.
+Aplica la skill `qa-diagnostico-certificacion` y su catálogo de fallas conocidas.
 
 1. Descarga el artefacto `qa-evidencia` y lee `certificado.json`: lista las suites y los
    controles bloqueantes que fallaron.

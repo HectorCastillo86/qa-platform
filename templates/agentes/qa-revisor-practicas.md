@@ -9,6 +9,9 @@ permissions:
   contents: read
   pull-requests: read
 engine: copilot
+# Skills de qa-platform; gh aw compile fija la referencia a un commit.
+skills:
+  - __ORG__/qa-platform/skills/qa-revision-practicas@__REF__
 network:
   allowed: [defaults, github]
 tools:
@@ -20,6 +23,7 @@ safe-outputs:
 
 # Revisor de buenas prácticas
 
+Aplica la skill `qa-revision-practicas` (rúbrica de severidad y formato de salida).
 Revisa solo los archivos cambiados en este pull request. Si existe `docs/buenas-practicas.md`
 en el repo, esa guía manda sobre esta lista.
 
