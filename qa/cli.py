@@ -5,7 +5,8 @@ import os
 import subprocess
 import sys
 
-from . import certify, coverage, dashboard, extras, factory, flaky, jira, mutation, plan, records, risk, sqlite_db
+from . import (agent_eval, agent_metrics, bench, certify, coverage, dashboard, extras, factory, flaky, jira,
+               mutation, plan, records, risk, sqlite_db)
 from .detect import resolve_stacks
 from .policy import get, load
 
@@ -114,9 +115,46 @@ def build_parser():
     dc.add_argument("--max-runs", type=int, default=30)
     dc.add_argument("--out", required=True)
     dc.add_argument("--sample", action="store_true", help="Genera datos de ejemplo en vez de consultar GitHub")
+    dc.add_argument("--banco", default="", help="Repo banco de agentes (por defecto agents.bench.repo)")
     dr = sub.add_parser("dashboard-render", help="Genera el HTML del tablero")
     dr.add_argument("--data", required=True)
     dr.add_argument("--out", required=True)
+
+    bi = sub.add_parser("bench-init", help="Crea el repositorio banco de certificación de agentes")
+    bi.add_argument("--dir", required=True)
+    bi.add_argument("--org", required=True)
+    bi.add_argument("--ref", default="main")
+    bi.add_argument("--force", action="store_true")
+    ba = sub.add_parser("bench-agents", help="Instala y compila en el banco los agentes de una versión")
+    ba.add_argument("--org", required=True)
+    ba.add_argument("--ref", required=True)
+    ba.add_argument("--no-compile", action="store_true")
+    ba.add_argument("--no-push", action="store_true")
+    br = sub.add_parser("bench-run", help="Ejecuta los escenarios del banco y certifica a los agentes")
+    br.add_argument("--escenarios", required=True)
+    br.add_argument("--out", required=True)
+    br.add_argument("--solo", default="", help="Agente (nombre o corto) o id de escenario")
+    br.add_argument("--conservar", action="store_true", help="No cerrar los PR al terminar")
+    br.add_argument("--ref", default="")
+    br.add_argument("--run-url", default="")
+    bv = sub.add_parser("bench-verdict", help="Sale con 1 si algún agente no quedó certificado")
+    bv.add_argument("--cert", required=True)
+    bs = sub.add_parser("bench-status", help="Publica el veredicto como estado de commit")
+    bs.add_argument("--repo", required=True)
+    bs.add_argument("--sha", required=True)
+    bs.add_argument("--cert", required=True)
+    bs.add_argument("--url", default="")
+    bl = sub.add_parser("bench-validate", help="Valida la forma de los escenarios del banco")
+    bl.add_argument("--escenarios", required=True)
+    eg = sub.add_parser("agent-eval-gherkin", help="Evalúa la salida Gherkin del agente Rovo QA Planner")
+    eg.add_argument("--historia", required=True)
+    eg.add_argument("--salida", required=True)
+    eg.add_argument("--out", default="")
+    am = sub.add_parser("agent-metrics", help="Métricas de uso de los agentes en los repos (gh)")
+    am.add_argument("--org", required=True)
+    am.add_argument("--repos", default="", help="Repos separados por coma para leer comentarios")
+    am.add_argument("--days", type=int, default=0)
+    am.add_argument("--out", required=True)
 
     f = sub.add_parser("factory", help="Instala el pipeline en un repo")
     f.add_argument("--repo-dir", default=".")
@@ -131,8 +169,38 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     if args.cmd == "factory":
         return factory.init(args.repo_dir, args.org, args.ref, args.agents, args.force)
+    if args.cmd == "bench-init":
+        return bench.init(args.dir, args.org, args.ref, args.force)
+    if args.cmd == "bench-agents":
+        return bench.install_agents(args.org, args.ref, ".", "" if args.no_compile else "gh aw compile", not args.no_push)
+    if args.cmd == "bench-verdict":
+        return bench.verdict(args.cert)
+    if args.cmd == "bench-status":
+        return bench.status(bench.GH(args.repo), args.repo, args.sha, args.cert, args.url)
+    if args.cmd == "bench-validate":
+        bad = 0
+        for sc in agent_eval.load_scenarios(args.escenarios):
+            errs = agent_eval.validate_scenario(sc)
+            bad += bool(errs)
+            print(f"{'✗' if errs else '✓'} {sc['id']} ({sc['agente']})" + (": " + "; ".join(errs) if errs else ""))
+        return 1 if bad else 0
+    if args.cmd == "agent-eval-gherkin":
+        import yaml
+        with open(args.historia, encoding="utf-8") as fh:
+            historia = yaml.safe_load(fh)
+        with open(args.salida, encoding="utf-8") as fh:
+            res = agent_eval.score_gherkin(historia, fh.read())
+        for c in res["criterios"]:
+            print(f"{'✓' if c['ok'] else '✗'} {c['id']}: {c['detalle']}")
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as fh:
+                json.dump(res, fh, ensure_ascii=False, indent=1)
+        print("Agente Rovo QA Planner: " + ("aprobado" if res["ok"] else "rechazado"))
+        return 0 if res["ok"] else 1
     if args.cmd == "dashboard-collect":
-        data = dashboard.sample(days=args.days) if args.sample else dashboard.collect(args.org, args.days, args.max_runs, args.out)
+        banco = args.banco or get(load(), "agents.bench.repo", "")
+        data = dashboard.sample(days=args.days) if args.sample else dashboard.collect(
+            args.org, args.days, args.max_runs, args.out, banco, get(load(), "agents.metrics", {}))
         if args.sample:
             with open(args.out, "w", encoding="utf-8") as fh:
                 json.dump(data, fh, ensure_ascii=False, indent=1)
@@ -143,6 +211,19 @@ def main(argv=None):
         return 0
     policy = load(repo_root())
 
+    if args.cmd == "bench-run":
+        return bench.run(policy, args.escenarios, args.out, args.solo, args.conservar,
+                         ref=args.ref, run_url=args.run_url)
+    if args.cmd == "agent-metrics":
+        days = args.days or int(get(policy, "agents.metrics.days", 30))
+        repos = [r for r in args.repos.split(",") if r]
+        data = agent_metrics.collect(args.org, repos, days, get(policy, "agents.metrics", {}))
+        with open(args.out, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False, indent=1)
+        for a in data.values():
+            print(f"{a['nombre']}: {a['prs']} PR, {a['comentarios']} comentarios" +
+                  (f" · alertas: {', '.join(a['alertas'])}" if a["alertas"] else ""))
+        return 0
     if args.cmd == "plan":
         return plan.run(policy)
     if args.cmd == "get":

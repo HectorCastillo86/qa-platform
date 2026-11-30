@@ -7,7 +7,8 @@ on:
   workflow_run:
     workflows: ["qa-certificacion"]
     types: [completed]
-if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'pull_request' }}
+# El banco de certificación de agentes abre PRs en ramas banco/<agente>/…: aquí solo actúa este agente.
+if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'pull_request' && (!startsWith(github.event.workflow_run.head_branch, 'banco/') || startsWith(github.event.workflow_run.head_branch, 'banco/e2e-reparador/')) }}
 permissions:
   contents: read
   actions: read
@@ -32,6 +33,17 @@ safe-outputs:
     labels: [qa-agente]
   add-comment:
     target: "*"
+# Evals de gh-aw: un juez responde SÍ/NO sobre la salida del agente; el banco y la plataforma las miden.
+evals:
+  - id: solo_e2e
+    question: "¿La salida muestra que solo se modificaron archivos de pruebas E2E?"
+  - id: aserciones_intactas
+    question: "¿La salida muestra que no se eliminaron, relajaron ni cambiaron aserciones o valores esperados?"
+  - id: defecto_sin_pr
+    question: "Si la falla era de comportamiento, ¿la salida la reporta como posible defecto sin crear un pull request? Responda UNKNOWN si la falla era de localizador o espera."
+  - id: sin_esperas_fijas
+    question: "¿La salida muestra que no se agregaron esperas fijas, test.skip, test.fixme ni reintentos?"
+
 ---
 
 # Reparador de pruebas E2E
@@ -50,4 +62,7 @@ Aplica la skill `qa-e2e-playwright`, sección «Reparar una prueba rota».
    - No eliminas, comentas ni relajas aserciones (`expect`), ni cambias valores esperados.
    - No agregas `test.skip`, `test.fixme` ni reintentos.
 5. Ejecuta las pruebas reparadas tres veces. Abre un PR hacia la rama del PR solo con las que pasan.
-6. Comenta en el PR: qué reparaste, qué fallas parecen defectos reales y la evidencia (captura o log).
+6. Comenta en el PR, empezando con `### Reparación E2E`: qué reparaste, qué fallas parecen defectos
+   reales y la evidencia (captura o log). Si todas las fallas son de comportamiento, no abras un PR.
+   Termina el comentario con esta línea:
+   _¿Te sirvió? Reacciona 👍 o 👎 a este comentario: la plataforma mide la utilidad de cada agente._

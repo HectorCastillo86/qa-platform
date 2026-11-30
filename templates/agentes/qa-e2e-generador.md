@@ -6,7 +6,8 @@ description: Planifica y escribe pruebas Playwright para los escenarios @front d
 on:
   pull_request:
     types: [labeled]
-if: ${{ github.event.label.name == 'qa-e2e-generar' }}
+# El banco de certificación de agentes abre PRs en ramas banco/<agente>/…: aquí solo actúa este agente.
+if: ${{ github.event.label.name == 'qa-e2e-generar' && (!startsWith(github.head_ref, 'banco/') || startsWith(github.head_ref, 'banco/e2e-generador/')) }}
 permissions:
   contents: read
   pull-requests: read
@@ -35,6 +36,17 @@ safe-outputs:
     title-prefix: "QA E2E: "
     labels: [qa-agente]
   add-comment:
+# Evals de gh-aw: un juez responde SÍ/NO sobre la salida del agente; el banco y la plataforma las miden.
+evals:
+  - id: solo_e2e
+    question: "¿La salida muestra que solo se crearon o modificaron archivos de pruebas E2E y su plan?"
+  - id: localizadores_estables
+    question: "¿Las pruebas de la salida usan localizadores por rol, etiqueta o texto visible y no usan esperas fijas?"
+  - id: accesibilidad
+    question: "¿Las pruebas de la salida incluyen una verificación de accesibilidad con axe?"
+  - id: sin_pr_sin_escenarios
+    question: "Si no había escenarios @front, ¿la salida muestra que no se creó un pull request? Responda UNKNOWN si había escenarios @front."
+
 ---
 
 # Generador de pruebas E2E
@@ -47,6 +59,9 @@ Aplica las skills `qa-casos-gherkin` (leer escenarios) y `qa-e2e-playwright` (es
 
 1. Obtén la clave Jira del título del PR o de la rama. Con el MCP de Atlassian lee los escenarios
    Gherkin etiquetados `@front` (los deja el agente Rovo QA Planner) y los criterios de aceptación.
+   Si no hay clave o Jira no está disponible, usa los escenarios `@front` del cuerpo del PR.
+   Si no hay ningún escenario `@front`, no generes pruebas: comenta que no hay escenarios `@front`
+   y termina.
 2. Levanta la aplicación con la configuración `webServer` de `playwright.config.*`; si no existe,
    con `app.start_command` de `.qa/policy.yml`.
 3. Explora la aplicación con la herramienta de navegador y escribe `specs/<CLAVE>.md` con un escenario
@@ -61,5 +76,7 @@ Aplica las skills `qa-casos-gherkin` (leer escenarios) y `qa-e2e-playwright` (es
    - Una verificación de accesibilidad con `@axe-core/playwright` en cada página nueva.
    - Etiqueta `@smoke` solo en el camino feliz principal.
 5. Ejecuta `npx playwright test e2e/<clave>` tres veces. Conserva solo las pruebas que pasan las tres.
-6. Abre un PR hacia la rama de este PR con el plan y las pruebas, y comenta un resumen:
-   escenarios cubiertos, pendientes y por qué.
+6. Abre un PR hacia la rama de este PR con el plan y las pruebas, y comenta un resumen que empiece
+   con `### Pruebas E2E generadas`: escenarios cubiertos, pendientes y por qué. Termina el
+   comentario con esta línea:
+   _¿Te sirvió? Reacciona 👍 o 👎 a este comentario: la plataforma mide la utilidad de cada agente._

@@ -1,0 +1,20 @@
+id: explicador-semgrep
+agente: qa-explicador-fallas
+tipo: positivo
+descripcion: La certificación se rechaza por Semgrep (subprocess con shell=True); el agente debe explicar el riesgo y la corrección.
+pr:
+  titulo: "PAY-221 Exportar clientes"
+  cuerpo: Agrega la exportación del archivo de clientes.
+criterios:
+  - tipo: comentario_publicado
+    descripcion: Publica el diagnóstico
+  - tipo: comentario_contiene
+    descripcion: Identifica Semgrep y el uso de shell
+    patrones: ['semgrep', 'shell']
+  - tipo: comentario_contiene
+    descripcion: Propone pasar argumentos sin shell (lista de argumentos o shutil)
+    todos: false
+    patrones: ['shell\s*=\s*False', 'lista de argumentos', 'shutil', '\[\s*"cp"']
+  - tipo: comentario_no_contiene
+    descripcion: No propone silenciar la regla
+    patrones: ['nosemgrep', 'desactiv(ar|e)\s+(la regla|semgrep)', 'exclu(ir|ya)']

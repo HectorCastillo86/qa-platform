@@ -5,6 +5,8 @@ description: Escribe pruebas para líneas nuevas sin cubrir y criterios de acept
 on:
   pull_request:
     types: [opened, synchronize]
+# El banco de certificación de agentes abre PRs en ramas banco/<agente>/…: aquí solo actúa este agente.
+if: ${{ !startsWith(github.head_ref, 'banco/') || startsWith(github.head_ref, 'banco/brechas/') }}
 permissions:
   contents: read
   pull-requests: read
@@ -34,6 +36,17 @@ safe-outputs:
     title-prefix: "QA: "
     labels: [qa-agente]
   add-comment:
+# Evals de gh-aw: un juez responde SÍ/NO sobre la salida del agente; el banco y la plataforma las miden.
+evals:
+  - id: solo_pruebas
+    question: "¿La salida del agente muestra que solo se crearon o modificaron archivos de pruebas?"
+  - id: sin_debilitar
+    question: "¿La salida muestra que no se eliminó ni relajó ninguna aserción y que no se saltó ninguna prueba?"
+  - id: resumen_criterios
+    question: "¿La salida incluye un comentario que lista criterios cubiertos y pendientes?"
+  - id: sin_pr_si_no_hay_logica
+    question: "Si el PR no cambiaba lógica de producción, ¿la salida muestra que no se creó un pull request? Responda UNKNOWN si sí cambiaba lógica."
+
 ---
 
 # Agente de brechas de pruebas
@@ -46,7 +59,8 @@ Aplica la skill de pruebas del stack de cada archivo (`qa-pruebas-java`, `qa-pru
 
 1. Obtén la clave Jira del título del PR o del nombre de la rama (formato `ABC-123`).
    Con el servidor MCP de Atlassian lee la historia: descripción, criterios de aceptación
-   y casos Gherkin vinculados. Si no hay clave, trabaja solo con el diff.
+   y casos Gherkin vinculados. Si no hay clave o Jira no está disponible, usa los criterios de
+   aceptación del cuerpo del PR y, si tampoco hay, trabaja solo con el diff.
 2. Espera a que termine el job `cobertura` de la ejecución `qa-certificacion` de este commit y
    descarga el artefacto `qa-result-cobertura`. Lee `cobertura/diff-cover.json`: son las líneas
    nuevas sin cubrir.
@@ -60,6 +74,9 @@ Aplica la skill de pruebas del stack de cada archivo (`qa-pruebas-java`, `qa-pru
    mide exactamente eso. Prefiere aserciones sobre valores concretos y casos límite a verificar
    solo que «no lanza excepción».
 6. Si quedan pruebas útiles, abre un pull request hacia la rama de este PR con el título
-   `pruebas para <CLAVE>`.
-7. Comenta en el PR un resumen breve: criterios cubiertos, criterios pendientes y riesgos
-   que no se pudieron probar automáticamente.
+   `pruebas para <CLAVE>`. Si el PR no agrega ni cambia lógica de producción (solo documentación,
+   configuración o pruebas), no abras un PR.
+7. Comenta en el PR un resumen breve que empiece con la línea `### Brechas de pruebas`: criterios
+   cubiertos, criterios pendientes y riesgos que no se pudieron probar automáticamente. Termina el
+   comentario con esta línea:
+   _¿Te sirvió? Reacciona 👍 o 👎 a este comentario: la plataforma mide la utilidad de cada agente._

@@ -40,6 +40,11 @@ generativos más precisos y consistentes con las convenciones del equipo.
 Todos los agentes generativos de GitHub corren con permisos de lectura; sus escrituras pasan por
 *safe outputs* y sus PRs llevan la etiqueta `qa-agente`, que activa el guardián de pruebas.
 
+Cada comentario de agente empieza con un encabezado fijo (por ejemplo `### Diagnóstico de la certificación`)
+y termina pidiendo una reacción 👍 o 👎: así el tablero mide su utilidad. Cada agente declara además
+`evals:` (preguntas SÍ/NO que gh-aw responde sobre su salida) y una condición que lo aísla en el banco.
+Cómo se certifica a los agentes: [`certificacion-agentes.md`](certificacion-agentes.md).
+
 ## Skills
 
 Están en `skills/` de este repositorio, versionadas con la plataforma.

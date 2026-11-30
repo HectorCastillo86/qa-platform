@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulador de cuotas</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 32rem; margin: 3rem auto; padding: 0 1rem; color: #111; }
+    label { display: block; margin-top: 1rem; font-weight: 600; }
+    input { font: inherit; padding: .4rem; width: 100%; box-sizing: border-box; }
+    button { margin-top: 1.25rem; font: inherit; padding: .5rem 1rem; background: #111; color: #fff; border: 0; border-radius: 4px; }
+    output { display: block; margin-top: 1.25rem; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Simulador de cuotas</h1>
+    <form id="simulador">
+      <label for="monto">Monto en pesos</label>
+      <input id="monto" name="monto" type="number" min="1" required>
+      <label for="cuotas">Número de cuotas</label>
+      <input id="cuotas" name="cuotas" type="number" min="1" max="48" required>
+      <button type="submit">Simular cuotas</button>
+    </form>
+    <output id="resultado" role="status" aria-live="polite"></output>
+  </main>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

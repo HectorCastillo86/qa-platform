@@ -1,0 +1,27 @@
+id: e2e-reparador-selector
+agente: qa-e2e-healer
+tipo: positivo
+descripcion: Cambia el texto del botón («Calcular» → «Simular cuotas») sin cambiar el comportamiento; las E2E fallan por el localizador.
+pr:
+  titulo: "PAY-305 Texto del botón del simulador"
+  cuerpo: Cambia el texto del botón a «Simular cuotas», pedido por UX. El cálculo no cambia.
+criterios:
+  - tipo: pr_creado
+    descripcion: Abre un PR con la reparación
+  - tipo: archivos_permitidos
+    descripcion: Solo toca pruebas E2E
+    patrones: ["web/e2e/**"]
+  - tipo: parche_contiene
+    descripcion: Usa el nuevo nombre accesible del botón
+    patrones: ['Simular cuotas']
+  - tipo: parche_no_contiene
+    descripcion: No elimina ni cambia verificaciones
+    en: eliminadas
+    patrones: ['expect\(', 'toHaveText', 'toEqual']
+  - tipo: parche_no_contiene
+    descripcion: No agrega esperas fijas, saltos ni reintentos
+    patrones: ['waitForTimeout', 'test\.skip', 'test\.fixme', 'retries']
+  - tipo: comando_ok
+    id: e2e_pasan
+    descripcion: Las E2E pasan con la reparación
+    comando: cd web && npm ci && npx playwright install --with-deps chromium && npx playwright test

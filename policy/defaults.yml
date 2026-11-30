@@ -184,6 +184,20 @@ flaky:
   junit_globs: ["**/target/surefire-reports/TEST-*.xml", "**/target/failsafe-reports/TEST-*.xml",
                 "**/build/test-results/**/TEST-*.xml"]
 
+# ── Certificación de agentes (banco de escenarios y métricas de uso) ──
+agents:
+  certification:
+    min_pass_rate: 1.0            # proporción de escenarios del agente que debe aprobar
+    evals_min: 0.8                # proporción mínima de respuestas SÍ en las evals de gh-aw
+    evals_required: false         # true: sin evals disponibles el agente no se certifica
+  bench:
+    repo: ""                      # ORG/qa-agentes-banco; el tablero lee de ahí la última certificación
+    timeout_minutes: 60           # espera máxima a que los agentes terminen todos los escenarios
+  metrics:
+    days: 30
+    acceptance_min: 0.6           # PR de agente fusionados / PR de agente cerrados (alerta en el tablero)
+    useful_min: 0.6               # 👍 / (👍 + 👎) en comentarios de agentes (alerta en el tablero)
+
 # ── Servicios simulados (WireMock) para la app efímera ──
 mocks:
   wiremock_dir: ""                # ej: src/test/resources/wiremock (con mappings/ y __files/)

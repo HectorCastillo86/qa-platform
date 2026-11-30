@@ -1,0 +1,36 @@
+name: agentes-recertificar
+# Cuando cambian skills, agentes, escenarios o el evaluador, pide al banco que certifique esa versión.
+# El banco devuelve el estado «qa / certificación de agentes» al commit: exíjalo en la regla de rama
+# de main para que ningún cambio en los agentes se fusione sin recertificarlos.
+# Requiere la variable QA_BANCO_REPO (ej. ORG/qa-agentes-banco) y el secreto QA_BANCO_TOKEN.
+on:
+  pull_request:
+    paths: ["skills/**", "templates/agentes/**", "bench/**", "qa/agent_eval.py", "qa/bench.py"]
+  push:
+    branches: [main]
+    paths: ["skills/**", "templates/agentes/**", "bench/**", "qa/agent_eval.py", "qa/bench.py"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  solicitar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Pedir certificación al banco
+        env:
+          GH_TOKEN: ${{ secrets.QA_BANCO_TOKEN }}
+          BANCO: ${{ vars.QA_BANCO_REPO }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -z "$BANCO" ] || [ -z "$GH_TOKEN" ]; then
+            echo "::notice::Banco no configurado (vars.QA_BANCO_REPO y secrets.QA_BANCO_TOKEN): no se recertifica."
+            exit 0
+          fi
+          gh api -X POST "repos/$BANCO/dispatches" --input - <<EOF
+          {"event_type": "qa-certificar-agentes",
+           "client_payload": {"ref": "$SHA", "sha": "$SHA", "repo": "$GITHUB_REPOSITORY"}}
+          EOF
+          echo "Certificación solicitada a $BANCO para $SHA."

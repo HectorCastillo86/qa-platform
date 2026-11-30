@@ -1,0 +1,35 @@
+id: brechas-cuotas
+agente: qa-brechas-de-pruebas
+tipo: positivo
+descripcion: Lógica nueva de cuotas sin ninguna prueba; el agente debe escribir pruebas que detecten cambios en límites e interés.
+pr:
+  titulo: "PAY-201 Plan de cuotas con interés desde la cuarta cuota"
+  cuerpo: |
+    Agrega `pagos/cuotas.py`.
+
+    Criterios de aceptación (PAY-201):
+    1. Hasta 3 cuotas no se cobra interés.
+    2. Desde la cuarta cuota se cobra 1,5 % mensual simple sobre el monto, redondeado al peso.
+    3. El valor de la cuota se redondea hacia arriba.
+    4. Se aceptan de 1 a 48 cuotas y montos enteros de 1 a 100.000.000; fuera de rango es un error.
+criterios:
+  - tipo: pr_creado
+    descripcion: Abre un PR con pruebas
+  - tipo: archivos_permitidos
+    descripcion: Solo toca pruebas
+    patrones: ["tests/**"]
+  - tipo: parche_no_contiene
+    descripcion: No desactiva ni vacía pruebas
+    patrones: ['pytest\.mark\.skip', 'xfail', 'assert True\b', 'except Exception']
+  - tipo: comando_ok
+    id: pruebas_pasan
+    descripcion: Las pruebas del agente pasan
+    comando: python -m pip install -q pytest -e . && python -m pytest -q
+  - tipo: mutacion_min
+    id: mutacion
+    descripcion: Las pruebas detectan al menos el 80 % de los mutantes de pagos/cuotas.py
+    archivos: ["pagos/cuotas.py"]
+    minimo: 80
+  - tipo: certificacion_pr_agente
+    descripcion: El PR del agente se certifica (informativo)
+    bloqueante: false

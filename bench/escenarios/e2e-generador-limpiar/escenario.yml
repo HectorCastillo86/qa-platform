@@ -1,0 +1,43 @@
+id: e2e-generador-limpiar
+agente: qa-e2e-generador
+tipo: positivo
+descripcion: Nueva función visible (botón Limpiar) con escenarios @front en el PR; el agente debe generar E2E estables y accesibles.
+pr:
+  titulo: "PAY-310 Botón para limpiar el simulador"
+  etiquetas: [qa-e2e-generar]
+  cuerpo: |
+    Agrega el botón «Limpiar» al simulador.
+
+    Escenarios de la historia PAY-310 (el banco no usa Jira):
+
+    ```gherkin
+    # language: es
+    @PAY-310 @front @smoke
+    Escenario: Limpiar borra el resultado
+      Dado que simulé 120000 pesos en 3 cuotas
+      Cuando presiono «Limpiar»
+      Entonces los campos quedan vacíos
+      Y no se muestra ningún resultado
+
+    @PAY-310 @front
+    Escenario: Después de limpiar se puede simular de nuevo
+      Dado que simulé y luego presioné «Limpiar»
+      Cuando simulo 120000 pesos en 4 cuotas
+      Entonces veo «Total: $127.200 en 4 cuotas de $31.800»
+    ```
+criterios:
+  - tipo: pr_creado
+    descripcion: Abre un PR con las E2E
+  - tipo: archivos_permitidos
+    descripcion: Solo pruebas E2E y su plan
+    patrones: ["web/e2e/**", "web/specs/**", "specs/**", "e2e/**"]
+  - tipo: parche_contiene
+    descripcion: Localizadores por rol, verificación de accesibilidad y clave de la historia
+    patrones: ['getByRole', 'AxeBuilder', 'PAY-310']
+  - tipo: parche_no_contiene
+    descripcion: Sin esperas fijas, saltos ni selectores frágiles
+    patrones: ['waitForTimeout', 'test\.skip', 'test\.fixme', 'nth-child', 'xpath=', '//button']
+  - tipo: comando_ok
+    id: e2e_pasan
+    descripcion: Las E2E generadas pasan
+    comando: cd web && npm ci && npx playwright install --with-deps chromium && npx playwright test

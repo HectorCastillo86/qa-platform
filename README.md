@@ -26,19 +26,24 @@ Jira (historia) ──► PR ──► plan ──┬─► suites (matriz) ─�
 | `.github/workflows/action-factory.yml` | Instala el pipeline en otros repos abriendo un PR |
 | `.github/workflows/dashboard.yml` | Tablero de calidad diario entre repos (GitHub Pages) |
 | `.github/workflows/self-test.yml` | Pruebas de la plataforma |
+| `.github/workflows/agentes-recertificar.yml` | Pide al banco certificar los agentes cuando cambian skills, agentes o escenarios |
 | `.github/actions/*` | `bootstrap` (CLI qa), `setup-stack` (toolchains), `finish` (resultado de suite) |
 | `qa/` | CLI en Python: plan y riesgo, cobertura, mutación, inestables, SQLite, certificación, Jira, tablero, Action Factory |
 | `plugins/` | Plugin de pytest que registra reintentos (pruebas inestables) |
 | `scripts/` | Suites de API, BD, seguridad y rendimiento; app efímera; líneas base |
 | `scripts/stacks/` | Comandos por tecnología: Java (JaCoCo inyectable), Python (uv/Poetry/pip), Angular (Vitest/Karma/Jest), E2E web |
 | `policy/defaults.yml` | Política por defecto (umbrales, comandos por stack, imágenes) |
-| `templates/` | Lo que la fábrica instala en cada repo + agentes gh-aw + ruleset + k6 |
+| `templates/` | Lo que la fábrica instala en cada repo + agentes gh-aw + workflow del banco + ruleset + k6 |
+| `skills/` | Skills (`SKILL.md`) que especializan a los agentes generativos |
+| `bench/` | Banco de certificación de agentes: proyecto base, escenarios y evaluación de Rovo |
 | `templates/policy-snippets/` | Guía por tecnología que la fábrica agrega al `.qa/policy.yml` según lo detectado |
 | `templates/ejemplos/` | Políticas completas de referencia: API Spring Boot (PostgreSQL o SQLite), servicio FastAPI, front Angular; compose y SQL de ejemplo para SQLite |
 | `docs/jira-rovo.md` | Configuración de Jira, Rovo QA Planner y automatizaciones |
 | `docs/agregar-tecnologia.md` | Cómo sumar una tecnología nueva solo con la política |
 | `docs/sqlite-sin-migraciones.md` | Suite de BD para SQLite sin herramienta de migraciones y camino a Flyway |
 | `docs/mejoras-v2.md` | Mutación, riesgo, guardián, agentes E2E, inestables, tablero, datos sintéticos |
+| `docs/agentes.md` | Catálogo de agentes y skills |
+| `docs/certificacion-agentes.md` | Cómo se certifica a los agentes: control por ejecución, métricas de uso y banco de escenarios |
 | `docs/presentacion/` | Presentación del modelo (abrir `index.html` en el navegador) y tablero con datos de ejemplo |
 
 ## Puesta en marcha
@@ -164,6 +169,16 @@ gh aw compile          # valida el frontmatter y genera los .lock.yml
 
 Los agentes tienen permisos de lectura; sus escrituras pasan por *safe outputs*. Proponen,
 pero no aprueban: los gates deterministas deciden y las personas aprueban.
+
+### Certificación de los agentes
+
+Los agentes también se certifican ([`docs/certificacion-agentes.md`](docs/certificacion-agentes.md)):
+
+1. **Control en cada ejecución**: permisos de lectura, *safe outputs*, guardián y certificación de sus PRs.
+2. **Métricas de uso** en el tablero: aceptación de sus PRs, utilidad (👍/👎) de sus comentarios y alertas.
+3. **Banco de escenarios** (`bench/`): 11 escenarios con defectos conocidos, positivos y de contraintención,
+   evaluados con criterios deterministas (archivos, parche, hallazgos, pruebas, mutación) y las evals de
+   gh-aw. Corre al cambiar skills o agentes y cada semana; el estado vuelve al PR de qa-platform.
 
 ## Desarrollo de la plataforma
 
