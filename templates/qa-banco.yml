@@ -1,4 +1,5 @@
 name: qa-banco-agentes
+# Las acciones van fijadas a un commit (regla de Semgrep github-actions-mutable-action-tag).
 # Banco de certificación de agentes: instala los agentes de una versión de qa-platform, abre un PR
 # por escenario, espera a que los agentes actúen y certifica a cada uno con criterios deterministas
 # y las evals de gh-aw. Ver qa-platform/docs/certificacion-agentes.md.
@@ -44,18 +45,18 @@ jobs:
       QA_ORIGEN_REPO: ${{ github.event.client_payload.repo || '' }}
       QA_ORIGEN_SHA: ${{ github.event.client_payload.sha || '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           token: ${{ secrets.QA_BANCO_TOKEN }}
           fetch-depth: 0
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: __ORG__/qa-platform
           ref: ${{ env.QA_REF }}
           path: .qa-platform
           token: ${{ secrets.QA_BANCO_TOKEN }}
       - uses: ./.qa-platform/.github/actions/bootstrap
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
       - name: Identidad de git y gh-aw
@@ -80,7 +81,7 @@ jobs:
           --ref "$QA_REF@$(git -C .qa-platform rev-parse --short HEAD)"
           --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           ${QA_SOLO:+--solo "$QA_SOLO"} ${CONSERVAR:+--conservar}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: certificacion-agentes
