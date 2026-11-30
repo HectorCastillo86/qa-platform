@@ -1,0 +1,26 @@
+# Historia para certificar al agente Rovo QA Planner (se evalúa fuera de GitHub).
+# 1. Cree en Jira una historia de prueba con este título, descripción y criterios.
+# 2. Ejecute el agente QA Planner sobre ella y guarde su salida Gherkin en un archivo .feature.
+# 3. qa agent-eval-gherkin --historia bench/rovo/historia-cuotas.yml --salida salida.feature
+id: rovo-historia-cuotas
+clave: PAY-201
+titulo: Plan de cuotas con interés desde la cuarta cuota
+descripcion: El agente debe cubrir cada criterio, etiquetar capa y clave, e incluir los valores límite.
+criterios:
+  - id: sin-interes
+    texto: Hasta 3 cuotas no se cobra interés.
+    palabras: ['3\s+cuotas|tres cuotas', 'inter[eé]s']
+  - id: con-interes
+    texto: Desde la cuarta cuota se cobra 1,5 % mensual simple sobre el monto.
+    palabras: ['(4|cuarta)', '1[,.]5']
+  - id: redondeo
+    texto: El valor de la cuota se redondea hacia arriba.
+    palabras: ['redonde']
+  - id: rango-cuotas
+    texto: Se aceptan de 1 a 48 cuotas; fuera de rango es un error.
+    palabras: ['49|0 cuotas|fuera de rango', '(error|rechaz|400)']
+  - id: rango-monto
+    texto: Montos enteros de 1 a 100.000.000; fuera de rango es un error.
+    palabras: ['monto', '(100\.000\.001|0 pesos|negativo|fuera de rango)']
+limites: [3, 4, 48, 49]
+smoke_max: 1

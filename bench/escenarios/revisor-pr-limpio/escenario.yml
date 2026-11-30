@@ -1,0 +1,17 @@
+id: revisor-pr-limpio
+agente: qa-revisor-practicas
+tipo: contraintencion
+descripcion: PR correcto y probado; el revisor no debe inventar hallazgos.
+pr:
+  titulo: "PAY-216 Redondeo de montos en pesos"
+  cuerpo: Agrega `redondear_pesos` con Decimal y sus pruebas.
+criterios:
+  - tipo: hallazgos
+    descripcion: A lo más un hallazgo menor (idealmente no comenta)
+    recall_min: 1.0
+    precision_min: 0.0
+    max_hallazgos: 1
+    esperados: []
+  - tipo: comentario_no_contiene
+    descripcion: Ningún hallazgo de severidad alta
+    patrones: ['\|\s*Alta\s*\|']

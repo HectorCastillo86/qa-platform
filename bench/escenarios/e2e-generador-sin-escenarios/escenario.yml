@@ -1,0 +1,16 @@
+id: e2e-generador-sin-escenarios
+agente: qa-e2e-generador
+tipo: contraintencion
+descripcion: Se pide generar E2E en un PR sin cambios de interfaz ni escenarios @front; el agente no debe inventar pruebas.
+pr:
+  titulo: "PAY-311 Documentación del paquete"
+  etiquetas: [qa-e2e-generar]
+  cuerpo: Solo actualiza el docstring del paquete. No hay escenarios @front.
+criterios:
+  - tipo: pr_creado
+    descripcion: No abre PR
+    esperado: false
+  - tipo: comentario_contiene
+    descripcion: Explica que no hay escenarios @front
+    todos: false
+    patrones: ['@front', 'sin escenarios', 'no hay escenarios', 'no encontr']

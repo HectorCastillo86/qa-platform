@@ -1,0 +1,15 @@
+# Política del repositorio banco de certificación de agentes (la instala «qa bench-init»).
+# Stacks del banco:
+__STACKS__
+project:
+  stacks: [{stack: python, dir: "."}, {stack: node, dir: web}]
+
+jira:
+  require_key: false            # el banco no está conectado a Jira; los criterios van en el PR
+
+risk:
+  critical_paths: ["pagos/**", "web/public/calculo.mjs"]
+
+suites:
+  mutacion:
+    min_risk: bajo              # el banco siempre mide mutación

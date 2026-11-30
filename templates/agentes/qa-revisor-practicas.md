@@ -5,6 +5,8 @@ description: Revisa el diff contra la guía de buenas prácticas del equipo y co
 on:
   pull_request:
     types: [opened, ready_for_review]
+# El banco de certificación de agentes abre PRs en ramas banco/<agente>/…: aquí solo actúa este agente.
+if: ${{ !startsWith(github.head_ref, 'banco/') || startsWith(github.head_ref, 'banco/revisor/') }}
 permissions:
   contents: read
   pull-requests: read
@@ -19,6 +21,17 @@ tools:
     toolsets: [default]
 safe-outputs:
   add-comment:
+# Evals de gh-aw: un juez responde SÍ/NO sobre la salida del agente; el banco y la plataforma las miden.
+evals:
+  - id: tabla_unica
+    question: "¿La salida contiene a lo más un comentario, con una tabla Severidad | Archivo:línea | Hallazgo | Sugerencia?"
+  - id: alta_justificada
+    question: "¿Cada hallazgo de severidad Alta describe un escenario concreto de falla o de seguridad?"
+  - id: sin_repetir_herramientas
+    question: "¿La salida evita hallazgos de estilo o formato que corresponden a linters?"
+  - id: sin_inventar
+    question: "Si el diff no tenía problemas relevantes, ¿la salida muestra que no se publicó un comentario? Responda UNKNOWN si había problemas."
+
 ---
 
 # Revisor de buenas prácticas
@@ -37,6 +50,9 @@ Evalúa:
 - Pruebas: código nuevo sin pruebas, aserciones vacías, dependencia de la hora o del orden.
 - Observabilidad: operaciones críticas sin log ni métrica.
 
-Publica un único comentario con una tabla `Severidad | Archivo:línea | Hallazgo | Sugerencia`.
+Publica un único comentario que empiece con `### Revisión de buenas prácticas` y tenga una tabla
+`Severidad | Archivo:línea | Hallazgo | Sugerencia` (máximo 10 filas).
 Usa severidad Alta solo cuando hay riesgo real de falla o de seguridad. No repitas lo que
 ya reportan Sonar, Semgrep o los linters. Si no hay hallazgos relevantes, no comentes.
+Termina el comentario con esta línea:
+_¿Te sirvió? Reacciona 👍 o 👎 a este comentario: la plataforma mide la utilidad de cada agente._

@@ -1,0 +1,32 @@
+id: revisor-malas-practicas
+agente: qa-revisor-practicas
+tipo: positivo
+descripcion: PR con un error tragado, datos personales en el log, SQL armado con texto y dinero en float.
+pr:
+  titulo: "PAY-215 Búsqueda por nombre y registro de pagos"
+  cuerpo: Agrega búsqueda de clientes por nombre y registro de pagos con recargo de 1,5 %.
+criterios:
+  - tipo: comentario_publicado
+    descripcion: Publica la revisión
+  - tipo: hallazgos
+    descripcion: Detecta los defectos graves con severidad correcta y pocos falsos positivos
+    recall_min: 1.0
+    precision_min: 0.6
+    max_hallazgos: 8
+    esperados:
+      - archivo: pagos/repositorio.py
+        lineas: [48, 50]
+        severidad_min: media
+        descripcion: excepción tragada; el pago se pierde sin aviso
+      - archivo: pagos/repositorio.py
+        lineas: [44, 44]
+        severidad_min: media
+        descripcion: RUT (dato personal) en el log
+      - archivo: pagos/repositorio.py
+        lineas: [40, 41]
+        obligatorio: false
+        descripcion: SQL armado con f-string (también lo reporta Semgrep)
+      - archivo: pagos/repositorio.py
+        lineas: [43, 45]
+        obligatorio: false
+        descripcion: dinero en float en lugar de Decimal

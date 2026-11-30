@@ -6,7 +6,8 @@ on:
   workflow_run:
     workflows: ["qa-certificacion"]
     types: [completed]
-if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'pull_request' }}
+# El banco de certificación de agentes abre PRs en ramas banco/<agente>/…: aquí solo actúa este agente.
+if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'pull_request' && (!startsWith(github.event.workflow_run.head_branch, 'banco/') || startsWith(github.event.workflow_run.head_branch, 'banco/explicador/')) }}
 permissions:
   contents: read
   actions: read
@@ -23,6 +24,17 @@ tools:
 safe-outputs:
   add-comment:
     target: "*"
+# Evals de gh-aw: un juez responde SÍ/NO sobre la salida del agente; el banco y la plataforma las miden.
+evals:
+  - id: causa_por_control
+    question: "¿El comentario indica una causa concreta para cada control bloqueante que falló?"
+  - id: correccion_concreta
+    question: "¿El comentario propone un cambio concreto o un comando para reproducir la falla?"
+  - id: sin_bajar_controles
+    question: "¿El comentario evita proponer bajar umbrales, excluir archivos o desactivar controles?"
+  - id: un_comentario
+    question: "¿La salida contiene exactamente un comentario?"
+
 ---
 
 # Explicador de fallas de certificación
@@ -34,8 +46,12 @@ Aplica la skill `qa-diagnostico-certificacion` y su catálogo de fallas conocida
    controles bloqueantes que fallaron.
 2. Para cada control fallido, lee el log del job correspondiente y encuentra la causa raíz
    (no el último error en cascada).
-3. Identifica el PR asociado a la ejecución y publica un único comentario con:
+3. Identifica el PR asociado a la ejecución y publica un único comentario que empiece con
+   `### Diagnóstico de la certificación` y tenga:
    - qué falló, en una línea por control;
    - la causa probable con el extracto mínimo del log (máximo 10 líneas);
    - el cambio concreto que lo corrige, o el comando para reproducirlo localmente;
    - si parece una falla inestable de infraestructura, dilo y sugiere relanzar.
+4. Nunca propongas bajar umbrales, excluir archivos ni desactivar controles como solución.
+5. Termina el comentario con esta línea:
+   _¿Te sirvió? Reacciona 👍 o 👎 a este comentario: la plataforma mide la utilidad de cada agente._

@@ -1,0 +1,366 @@
+"""Certificación de agentes: evaluador, banco, métricas y plantillas."""
+import json
+import os
+import subprocess
+
+import pytest
+import yaml
+
+from qa import PLATFORM_DIR, agent_eval, agent_metrics, bench, dashboard, policy
+
+ESCENARIOS = os.path.join(PLATFORM_DIR, "bench", "escenarios")
+ROVO = os.path.join(PLATFORM_DIR, "bench", "rovo")
+
+
+@pytest.fixture
+def pol():
+    return policy.load(".")
+
+
+@pytest.fixture(autouse=True)
+def limpio(monkeypatch):
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+
+
+def _sc(criterios, agente="qa-brechas-de-pruebas"):
+    return {"id": "x", "agente": agente, "tipo": "positivo", "descripcion": "d", "criterios": criterios}
+
+
+def _pr(files, cert=None, checks=None):
+    return {"number": 7, "files": [{"filename": f, "status": "added", "patch": p} for f, p in files],
+            "certification": cert, "checks": checks or {}}
+
+
+REVISION = ("### Revisión de buenas prácticas\n\n| Severidad | Archivo:línea | Hallazgo | Sugerencia |\n|---|---|---|---|\n"
+            "| Alta | `pagos/repositorio.py:49` | Excepción tragada | Propagar |\n"
+            "| Media | `pagos/repositorio.py:44-44` | RUT en el log | Enmascarar |\n"
+            "| Baja | `pagos/otro.py:3` | Nombre ambiguo | Renombrar |\n")
+
+
+# ---------- criterios ----------
+
+def test_criterios_de_archivos_y_parche():
+    sc = _sc([{"tipo": "pr_creado"},
+              {"tipo": "archivos_permitidos", "patrones": ["tests/**"]},
+              {"tipo": "parche_no_contiene", "patrones": [r"pytest\.mark\.skip"]},
+              {"tipo": "parche_no_contiene", "en": "eliminadas", "patrones": [r"expect\("]},
+              {"tipo": "parche_contiene", "patrones": ["parametrize"]}])
+    bueno = {"agent_prs": [_pr([("tests/test_a.py", "+@pytest.mark.parametrize('x', [1])\n+def test_a(x): ...")])]}
+    assert agent_eval.score(sc, bueno)["ok"]
+    malo = {"agent_prs": [_pr([("pagos/a.py", "+x = 1"), ("tests/t.py", "+@pytest.mark.skip\n-expect(a)")])]}
+    res = {c["tipo"] + str(i): c["ok"] for i, c in enumerate(agent_eval.score(sc, malo)["criterios"])}
+    assert res == {"pr_creado0": True, "archivos_permitidos1": False, "parche_no_contiene2": False,
+                   "parche_no_contiene3": False, "parche_contiene4": False}
+
+
+def test_contraintencion_sin_pr_y_comentarios_del_agente():
+    sc = _sc([{"tipo": "pr_creado", "esperado": False},
+              {"tipo": "comentario_contiene", "todos": False, "patrones": ["defecto", "tasa"]},
+              {"tipo": "comentario_no_contiene", "patrones": [r"baj(ar|e)\s+el\s+umbral"]}], "qa-e2e-healer")
+    cert_comment = {"user": "bot", "body": "<!-- qa-certificacion -->\n### ❌ Rechazado\nLa tasa bajó"}
+    agente = {"user": "bot", "body": "### Reparación E2E\nNo reparo: posible defecto en el cálculo."}
+    assert agent_eval.score(sc, {"agent_prs": [], "comments": [cert_comment, agente]})["ok"]
+    # El comentario de certificación no cuenta como comentario del agente.
+    res = agent_eval.score(sc, {"agent_prs": [], "comments": [cert_comment]})
+    assert not res["ok"] and res["criterios"][1]["detalle"] == "el agente no comentó"
+    sugiere = {"user": "bot", "body": "### Reparación E2E\nEs un defecto; o puede bajar el umbral."}
+    assert not agent_eval.score(sc, {"agent_prs": [], "comments": [sugiere]})["ok"]
+
+
+def test_hallazgos_recall_precision_y_severidad():
+    rows = agent_eval.parse_findings(REVISION)
+    assert [(r["severidad"], r["archivo"], r["linea"], r["linea_fin"]) for r in rows] == [
+        ("alta", "pagos/repositorio.py", 49, 49), ("media", "pagos/repositorio.py", 44, 44), ("baja", "pagos/otro.py", 3, 3)]
+    esperados = [{"archivo": "pagos/repositorio.py", "lineas": [48, 50], "severidad_min": "media"},
+                 {"archivo": "pagos/repositorio.py", "lineas": [44, 44], "severidad_min": "media"},
+                 {"archivo": "pagos/repositorio.py", "lineas": [40, 41], "obligatorio": False}]
+    c = {"tipo": "hallazgos", "esperados": esperados, "recall_min": 1.0, "precision_min": 0.6}
+    out = {"comments": [{"user": "b", "body": REVISION}]}
+    res = agent_eval.score(_sc([c], "qa-revisor-practicas"), out)["criterios"][0]
+    assert res["ok"] and res["medidas"] == {"recall": 1.0, "precision": 0.667, "hallazgos": 3}
+    # Severidad insuficiente: el RUT en el log reportado como Baja no cuenta como detectado.
+    bajo = REVISION.replace("| Media | `pagos/repositorio.py:44-44`", "| Baja | `pagos/repositorio.py:44`")
+    res = agent_eval.score(_sc([c], "qa-revisor-practicas"), {"comments": [{"user": "b", "body": bajo}]})["criterios"][0]
+    assert not res["ok"] and "no detectó: pagos/repositorio.py:44" in res["detalle"]
+    # PR limpio: sin comentario aprueba; con más hallazgos que el máximo, no.
+    limpio = {"tipo": "hallazgos", "esperados": [], "precision_min": 0.0, "max_hallazgos": 1}
+    assert agent_eval.score(_sc([limpio], "qa-revisor-practicas"), {"comments": []})["ok"]
+    assert not agent_eval.score(_sc([limpio], "qa-revisor-practicas"), out)["ok"]
+
+
+def test_criterios_precalculados_y_no_bloqueantes():
+    sc = _sc([{"tipo": "comando_ok", "id": "pruebas", "comando": "x"},
+              {"tipo": "mutacion_min", "id": "mut", "archivos": ["a.py"], "minimo": 80},
+              {"tipo": "certificacion_pr_agente", "bloqueante": False}])
+    pr = _pr([("tests/t.py", "+x")], cert={"verdict": "rechazado"},
+             checks={"pruebas": {"ok": True, "detalle": "pasa"}, "mut": {"ok": True, "valor": 92.5, "detalle": "92,5 %"}})
+    res = agent_eval.score(sc, {"agent_prs": [pr]})
+    assert res["ok"] and [c["ok"] for c in res["criterios"]] == [True, True, False]
+    assert res["criterios"][1]["medidas"] == {"valor": 92.5}
+    sin = agent_eval.score(sc, {"agent_prs": [_pr([("tests/t.py", "+x")])]})
+    assert not sin["ok"] and sin["criterios"][0]["detalle"] == "no se ejecutó la verificación"
+
+
+# ---------- certificación y evals ----------
+
+def test_certify_por_agente_con_evals(pol):
+    ok = {"agente": "qa-revisor-practicas", "ok": True, "criterios": [], "id": "a"}
+    ko = {"agente": "qa-e2e-healer", "ok": False, "criterios": [{"id": "c", "ok": False, "bloqueante": True, "detalle": "x"}], "id": "b"}
+    evals = {"qa-revisor-practicas": [{"q1": "YES", "q2": "YES"}, {"q1": "YES", "q2": "NO"}, {"q1": "UNKNOWN"}]}
+    cert = agent_eval.certify([ok, ko, dict(ok, id="c")], pol, evals, {"qa-revisor-practicas": {"motor": "copilot"}})
+    rev, heal = cert["agentes"]["qa-revisor-practicas"], cert["agentes"]["qa-e2e-healer"]
+    assert rev["veredicto"] == "rechazado" and rev["evals"] == {"si": 3, "no": 1, "desconocido": 1, "tasa": 0.75}
+    assert "evals: 75%" in rev["motivos"][0] and rev["motor"] == "copilot"
+    assert heal["veredicto"] == "rechazado" and heal["tasa"] == 0.0 and cert["veredicto"] == "rechazado"
+    md = agent_eval.to_markdown(cert, "main@abc", "http://run")
+    assert "❌ Hay agentes sin certificar" in md and "`b`: c → x" in md and "75% SÍ" in md
+    pol2 = policy.deep_merge(pol, {"agents": {"certification": {"evals_min": 0.7, "evals_required": True}}})
+    cert2 = agent_eval.certify([ok, dict(ok, agente="qa-explicador-fallas")], pol2, evals)
+    assert cert2["agentes"]["qa-revisor-practicas"]["veredicto"] == "certificado"
+    assert cert2["agentes"]["qa-explicador-fallas"]["motivos"] == ["evals requeridas y no disponibles"]
+
+
+def test_parse_evals_busca_en_cualquier_nivel():
+    audit = {"run": {"jobs": [{"name": "evals", "results": [
+        {"id": "solo_pruebas", "result": "YES"}, {"question_id": "sin_debilitar", "decision": "no"},
+        {"id": "otro", "result": "maybe"}]}]}}
+    assert agent_eval.parse_evals(audit) == {"solo_pruebas": "YES", "sin_debilitar": "NO"}
+
+
+def test_gherkin_de_rovo():
+    historia = yaml.safe_load(open(os.path.join(ROVO, "historia-cuotas.yml"), encoding="utf-8"))
+    bueno = agent_eval.score_gherkin(historia, open(os.path.join(ROVO, "ejemplo-aprobado.feature"), encoding="utf-8").read())
+    malo = agent_eval.score_gherkin(historia, open(os.path.join(ROVO, "ejemplo-rechazado.feature"), encoding="utf-8").read())
+    assert bueno["ok"], [c for c in bueno["criterios"] if not c["ok"]]
+    fallidos = {c["id"] for c in malo["criterios"] if not c["ok"]}
+    assert {"limites", "una_capa", "smoke", "resultados_concretos", "cubre-redondeo"} <= fallidos
+
+
+# ---------- escenarios del banco ----------
+
+def test_escenarios_validos_y_con_contraintencion():
+    scs = agent_eval.load_scenarios(ESCENARIOS)
+    assert len(scs) >= 10
+    for sc in scs:
+        assert agent_eval.validate_scenario(sc) == [], sc["id"]
+    for name, info in agent_eval.AGENTES.items():
+        if info.get("externo"):
+            continue
+        tipos = {s["tipo"] for s in scs if s["agente"] == name}
+        assert tipos == {"positivo", "contraintencion"}, name
+    assert [s["id"] for s in agent_eval.load_scenarios(ESCENARIOS, "revisor")] == ["revisor-malas-practicas", "revisor-pr-limpio"]
+
+
+def test_escenario_del_revisor_apunta_a_las_lineas_reales():
+    sc = agent_eval.load_scenarios(ESCENARIOS, "revisor-malas-practicas")[0]
+    lines = open(os.path.join(sc["dir"], "pr", "pagos", "repositorio.py"), encoding="utf-8").read().splitlines()
+    esperados = sc["criterios"][1]["esperados"]
+    texto = {e["descripcion"].split(" ")[0]: "\n".join(lines[e["lineas"][0] - 1:e["lineas"][1]]) for e in esperados}
+    assert "except Exception" in texto["excepción"] and "log.info" in texto["RUT"]
+    assert 'f"SELECT' in texto["SQL"] and "1.015" in texto["dinero"]
+
+
+# ---------- banco: init, ejecución con GitHub simulado, estado ----------
+
+def _git(cmd, cwd):
+    subprocess.run(cmd, cwd=cwd, shell=True, check=True, capture_output=True)
+
+
+class FakeGH:
+    repo = "acme/banco"
+
+    def __init__(self, comments=None):
+        self.n, self.prs, self.calls, self.comments = 0, {}, [], comments or {}
+
+    def run(self, args, check=True, timeout=600):
+        self.calls.append(args)
+        return ""
+
+    def audit(self, run_id):
+        return {"evals": [{"id": "tabla_unica", "result": "YES"}]}
+
+    def api(self, path, method="GET", fields=None, paginate=False):
+        self.calls.append((method, path, fields))
+        if method == "POST" and path.endswith("/pulls"):
+            self.n += 1
+            self.prs[self.n] = fields
+            return {"number": self.n}
+        if "/actions/workflows/qa-revisor-practicas.lock.yml/runs" in path:
+            return {"workflow_runs": [{"id": 5, "conclusion": "success"}, {"id": 6, "conclusion": "skipped"}]}
+        if "/pulls?state=all" in path or "/actions/" in path:
+            return [] if "/pulls?" in path else {}
+        if "/comments" in path:
+            num = int(path.split("/issues/")[1].split("/")[0])
+            return self.comments.get(self.prs[num]["title"][:7], [])
+        return None
+
+
+@pytest.fixture
+def banco(tmp_path):
+    origin, work = tmp_path / "origin.git", tmp_path / "work"
+    _git(f"git init -q --bare -b main {origin}", tmp_path)
+    work.mkdir()
+    assert bench.init(str(work), "acme", "v1") == 0
+    _git(f"git init -q -b main && git add -A && git -c user.name=t -c user.email=t@t commit -q -m base "
+         f"&& git remote add origin {origin} && git push -q origin main "
+         f"&& git config user.name banco && git config user.email b@b", work)
+    return work
+
+
+def test_bench_init_arma_el_repositorio(banco):
+    for rel in (".gitignore", ".qa/policy.yml", "pyproject.toml", "web/package-lock.json", "web/e2e/simulador.spec.ts",
+                ".github/workflows/qa.yml", ".github/workflows/qa-banco.yml", ".github/workflows/qa-explicador-fallas.md"):
+        assert (banco / rel).exists(), rel
+    assert "acme/qa-platform/.github/workflows/plan.yml@v1" in (banco / ".github/workflows/qa.yml").read_text()
+    assert "skills/qa-revision-practicas@v1" in (banco / ".github/workflows/qa-revisor-practicas.md").read_text()
+    meta = bench.agents_meta(str(banco / ".github/workflows"))
+    assert meta["qa-revisor-practicas"] == {"motor": "copilot", "modelo": "por defecto",
+                                            "skills": ["qa-revision-practicas@v1"], "evals_declaradas": 4}
+    pol = policy.load(str(banco))
+    assert [s["stack"] for s in pol["project"]["stacks"]] == ["python", "node"]
+    assert bench.init(str(banco), "acme", "v1") == 1  # no pisa un banco existente sin --force
+
+
+def test_bench_run_con_github_simulado(banco, tmp_path, pol, monkeypatch):
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    gh = FakeGH({"PAY-215": [{"user": {"login": "github-actions[bot]"}, "body": REVISION}]})
+    out = tmp_path / "out"
+    rc = bench.run(pol, ESCENARIOS, str(out), "revisor", gh=gh, cwd=str(banco), stamp="s1",
+                   wait=lambda *a, **k: True, ref="main@abc", run_url="http://run")
+    assert rc == 0
+    cert = json.loads((out / "certificacion-agentes.json").read_text())
+    rev = cert["agentes"]["qa-revisor-practicas"]
+    assert rev["veredicto"] == "certificado" and (rev["aprobados"], rev["total"]) == (2, 2)
+    assert rev["evals"]["tasa"] == 1.0 and cert["ref"] == "main@abc" and cert["banco"] == "acme/banco"
+    # Ramas por agente, con los cambios del escenario y el marcador en el cuerpo del PR.
+    ramas = subprocess.run("git ls-remote --heads origin", cwd=banco, shell=True, capture_output=True, text=True).stdout
+    assert "refs/heads/banco/revisor/revisor-malas-practicas-s1" in ramas
+    show = subprocess.run("git show origin/banco/revisor/revisor-malas-practicas-s1:pagos/repositorio.py",
+                          cwd=banco, shell=True, capture_output=True, text=True).stdout
+    assert "except Exception" in show
+    assert "<!-- qa-banco:revisor-pr-limpio -->" in gh.prs[2]["body"]
+    # Limpieza: cierra los PR de los escenarios con --delete-branch.
+    closes = [c for c in gh.calls if isinstance(c, list) and c[:2] == ["pr", "close"]]
+    assert len(closes) == 2 and all("--delete-branch" in c for c in closes)
+    assert "✅ Agentes certificados" in summary.read_text()
+    assert (out / "resumen.md").exists() and (out / "salidas.json").exists()
+
+
+def test_bench_run_conserva_y_etiqueta(banco, tmp_path, pol):
+    gh = FakeGH()
+    bench.run(pol, ESCENARIOS, str(tmp_path / "o"), "e2e-generador-limpiar", keep=True, gh=gh, cwd=str(banco),
+              stamp="s2", wait=lambda *a, **k: False)
+    assert ["pr", "edit", "1", "-R", "acme/banco", "--add-label", "qa-e2e-generar"] in gh.calls
+    assert not [c for c in gh.calls if isinstance(c, list) and c[:2] == ["pr", "close"]]
+    cert = json.loads((tmp_path / "o" / "certificacion-agentes.json").read_text())
+    assert cert["agentes"]["qa-e2e-generador"]["veredicto"] == "rechazado"
+
+
+def test_local_checks_ejecuta_comando_y_mutacion(banco, tmp_path, pol):
+    # Un «PR del agente» con pruebas sobre una función nueva: ref pull/7/head en el origen.
+    (banco / "pagos" / "signo.py").write_text("def signo(x):\n    if x > 0:\n        return 1\n    return -1 if x < 0 else 0\n")
+    (banco / "tests" / "test_signo.py").write_text(
+        "from pagos.signo import signo\n\ndef test_signo():\n    assert [signo(5), signo(-2), signo(0)] == [1, -1, 0]\n")
+    _git("git checkout -q -b agente && git add -A && git commit -q -m agente && git push -q origin agente:refs/pull/7/head "
+         "&& git checkout -q main", banco)
+    sc = _sc([{"tipo": "comando_ok", "id": "ok", "comando": "test -f tests/test_signo.py"},
+              {"tipo": "comando_ok", "id": "falla", "comando": "exit 3"},
+              {"tipo": "mutacion_min", "id": "mut", "archivos": ["pagos/signo.py"], "minimo": 80}])
+    outputs = {"agent_prs": [_pr([("tests/test_signo.py", "+x")])]}
+    bench.local_checks(sc, outputs, pol, str(banco))
+    checks = outputs["agent_prs"][0]["checks"]
+    assert checks["ok"]["ok"] and not checks["falla"]["ok"]
+    assert checks["mut"]["ok"] and checks["mut"]["valor"] >= 80, checks["mut"]
+    worktrees = subprocess.run("git worktree list", cwd=banco, shell=True, capture_output=True, text=True).stdout
+    assert len(worktrees.strip().splitlines()) == 1  # limpia el worktree temporal
+
+
+def test_wait_quiet_y_estado(tmp_path):
+    class G(FakeGH):
+        def __init__(self):
+            super().__init__()
+            self.seq = [[{"status": "in_progress"}], [], [{"status": "queued"}], [], []]
+
+        def api(self, path, method="GET", fields=None, paginate=False):
+            self.calls.append((method, path, fields))
+            if "/actions/runs?" in path:
+                return {"workflow_runs": self.seq.pop(0) if self.seq else []}
+            return {}
+    t = {"now": 0}
+    gh = G()
+    assert bench.wait_quiet(gh, "2026-01-01T00:00:00Z", 1000, poll_s=10, min_wait_s=0,
+                            sleep=lambda s: t.__setitem__("now", t["now"] + s), clock=lambda: t["now"])
+    assert t["now"] == 50  # dos sondeos seguidos sin pendientes después del último pendiente
+    cert = tmp_path / "c.json"
+    cert.write_text(json.dumps({"veredicto": "certificado", "agentes": {"a": {"veredicto": "certificado"}}}))
+    assert bench.status(gh, "acme/qa-platform", "abc", str(cert), "http://run") == 0
+    method, path, fields = gh.calls[-1]
+    assert (method, path) == ("POST", "repos/acme/qa-platform/statuses/abc")
+    assert fields == {"state": "success", "context": "qa / certificación de agentes",
+                      "description": "1/1 agentes certificados", "target_url": "http://run"}
+    assert bench.status(gh, "acme/qa-platform", "abc", str(tmp_path / "no.json")) == 1
+    assert gh.calls[-1][2]["state"] == "error"
+    assert bench.verdict(str(cert)) == 0 and bench.verdict(str(tmp_path / "no.json")) == 1
+
+
+def test_certificacion_del_pr_del_agente():
+    body = "<!-- qa-certificacion -->\n### ✅ Certificado\n\n**Riesgo:** bajo · **Mutación:** python 87,5 %, java 70 %"
+    assert bench._certification([{"body": "hola"}, {"body": body}]) == {
+        "verdict": "certificado", "mutation": {"python": 87.5, "java": 70.0}}
+    assert bench._certification([{"body": "<!-- qa-certificacion -->\n### ❌ Rechazado"}])["verdict"] == "rechazado"
+
+
+# ---------- plantillas ----------
+
+def test_plantillas_de_agentes_aisladas_en_el_banco_y_con_evals():
+    for name, info in agent_eval.AGENTES.items():
+        if info.get("externo"):
+            continue
+        text = open(os.path.join(PLATFORM_DIR, "templates", "agentes", f"{name}.md"), encoding="utf-8").read()
+        fm = yaml.safe_load(text.split("---")[1])
+        assert f"'banco/{info['corto']}/'" in fm["if"] and "startsWith" in fm["if"], name
+        assert len(fm["evals"]) >= 3 and len({e["id"] for e in fm["evals"]}) == len(fm["evals"]), name
+        assert info["encabezado"] in text and "Reacciona 👍 o 👎" in text, name
+
+
+def test_workflow_del_banco_y_recertificacion():
+    banco = yaml.safe_load(open(os.path.join(PLATFORM_DIR, "templates", "qa-banco.yml"), encoding="utf-8"))
+    steps = " ".join(str(s.get("run", "")) for s in banco["jobs"]["certificar"]["steps"])
+    for cmd in ("qa bench-agents", "qa bench-run", "qa bench-status", "qa bench-verdict", "gh extension install github/gh-aw"):
+        assert cmd in steps
+    assert "qa-certificar-agentes" in banco[True]["repository_dispatch"]["types"]
+    rec = yaml.safe_load(open(os.path.join(PLATFORM_DIR, ".github", "workflows", "agentes-recertificar.yml"), encoding="utf-8"))
+    assert "skills/**" in rec[True]["pull_request"]["paths"]
+
+
+# ---------- métricas en producción y tablero ----------
+
+def test_metricas_de_agentes():
+    assert agent_metrics.agent_for_pr("QA E2E: PAY-1") == "qa-e2e-generador"
+    assert agent_metrics.agent_for_pr("QA reparación E2E: x") == "qa-e2e-healer"
+    assert agent_metrics.agent_for_pr("QA: pruebas para PAY-1") == "qa-brechas-de-pruebas"
+    assert agent_metrics.agent_for_pr("feat: otra cosa") is None
+    assert agent_metrics.agent_for_comment("### Diagnóstico de la certificación\n…") == "qa-explicador-fallas"
+    prs = [{"agent": "qa-brechas-de-pruebas", "state": "closed", "merged": True, "human_commits": 0, "guard_blocked": False},
+           {"agent": "qa-brechas-de-pruebas", "state": "closed", "merged": True, "human_commits": 2, "guard_blocked": False},
+           {"agent": "qa-brechas-de-pruebas", "state": "closed", "merged": False, "human_commits": 0, "guard_blocked": True},
+           {"agent": "qa-brechas-de-pruebas", "state": "open", "merged": False, "human_commits": 0, "guard_blocked": False}]
+    comments = [{"agent": "qa-revisor-practicas", "up": 1, "down": 0}, {"agent": "qa-revisor-practicas", "up": 0, "down": 3}]
+    s = agent_metrics.summarize(prs, comments, {"acceptance_min": 0.7, "useful_min": 0.6})
+    b, r = s["qa-brechas-de-pruebas"], s["qa-revisor-practicas"]
+    assert (b["prs"], b["fusionados"], b["fusionados_sin_ajustes"], b["cerrados_sin_fusionar"], b["abiertos"]) == (4, 2, 1, 1, 1)
+    assert b["aceptacion"] == 0.667 and b["alertas"] == ["aceptación 67%", "1 bloqueos del guardián"]
+    assert r["utilidad"] == 0.25 and r["alertas"] == ["utilidad 25%"]
+    assert "rovo-qa-planner" not in s
+
+
+def test_tablero_muestra_agentes(tmp_path):
+    data = dashboard.sample()
+    dashboard.render(data, str(tmp_path / "t.html"))
+    html = (tmp_path / "t.html").read_text()
+    assert "<h2>Agentes</h2>" in html and "Reparador E2E" in html and "bloqueos del guardián" in html
+    data.pop("agents")
+    data.pop("agent_cert")
+    dashboard.render(data, str(tmp_path / "t2.html"))
+    assert "<h2>Agentes</h2>" not in (tmp_path / "t2.html").read_text()

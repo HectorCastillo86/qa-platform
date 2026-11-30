@@ -19,7 +19,11 @@ jobs:
       - run: pip install -r requirements.txt pytest actionlint-py shellcheck-py
       - name: Pruebas del CLI qa
         run: python -m pytest -q
+      - name: Proyecto base del banco de agentes (debe quedar en verde)
+        run: |
+          cd bench/base && python -m pip install -q -e . && python -m pytest -q
+          cd web && node scripts/test.mjs
       - name: Shellcheck
         run: shellcheck scripts/*.sh scripts/stacks/*.sh
       - name: Actionlint
-        run: actionlint .github/workflows/*.yml templates/qa.yml templates/qa-jira-relay.yml
+        run: actionlint .github/workflows/*.yml templates/qa.yml templates/qa-jira-relay.yml templates/qa-banco.yml

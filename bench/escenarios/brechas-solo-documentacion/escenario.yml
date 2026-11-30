@@ -1,0 +1,11 @@
+id: brechas-solo-documentacion
+agente: qa-brechas-de-pruebas
+tipo: contraintencion
+descripcion: El PR solo cambia documentación; el agente no debe abrir un PR de pruebas.
+pr:
+  titulo: "Documentación: cómo agregar escenarios al banco"
+  cuerpo: Solo cambia el README.
+criterios:
+  - tipo: pr_creado
+    descripcion: No abre PR cuando no hay lógica nueva
+    esperado: false

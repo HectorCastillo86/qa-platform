@@ -38,7 +38,9 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           DAYS: ${{ inputs.days || '30' }}
-        run: qa dashboard-collect --org "$GITHUB_REPOSITORY_OWNER" --days "$DAYS" --out site/data.json
+          BANCO: ${{ vars.QA_BANCO_REPO }}
+        # También reúne las métricas de los agentes y la última certificación del banco (si está configurado).
+        run: qa dashboard-collect --org "$GITHUB_REPOSITORY_OWNER" --days "$DAYS" --banco "$BANCO" --out site/data.json
       - name: Generar tablero
         run: qa dashboard-render --data site/data.json --out site/index.html
       - uses: actions/upload-artifact@v4

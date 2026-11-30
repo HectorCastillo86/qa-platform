@@ -14,6 +14,8 @@ import statistics
 import subprocess
 import tempfile
 
+from . import agent_metrics
+
 WORKFLOW_FILE = "qa.yml"
 
 
@@ -26,7 +28,7 @@ def _parse_time(value):
     return dt.datetime.fromisoformat(value.replace("Z", "+00:00")) if value else None
 
 
-def collect(org, days=30, max_runs=30, out="data.json"):
+def collect(org, days=30, max_runs=30, out="data.json", bench_repo="", policy_metrics=None):
     since = (dt.date.today() - dt.timedelta(days=days)).isoformat()
     listing = _gh(["api", "--paginate", f"/orgs/{org}/repos?per_page=100",
                    "--jq", ".[] | select(.archived | not) | .full_name"]) or ""
@@ -53,6 +55,9 @@ def collect(org, days=30, max_runs=30, out="data.json"):
         print(f"{repo}: {sum(1 for r in runs if r['repo'] == repo)} ejecuciones")
     data = {"org": org, "days": days, "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),
             "sample": False, "runs": runs}
+    repos = sorted({r["repo"] for r in runs})
+    data["agents"] = agent_metrics.collect(org, repos, days, policy_metrics)
+    data["agent_cert"] = agent_metrics.latest_bench(bench_repo)
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=1)
     return data
@@ -93,7 +98,29 @@ def sample(seed_value=7, days=30):
                                 "flaky": rnd.sample(flaky_pool, 1) if rnd.random() < 0.12 else []},
                     "suites": [{"suite": c.split(":")[0], "status": "failure", "failed": [c.split(": ")[1]]}
                                for c in failed]}})
-    return {"org": "acme", "days": days, "generated_at": now.isoformat(timespec="minutes"), "sample": True, "runs": runs}
+    prs, comments = [], []
+    perfil = {"qa-brechas-de-pruebas": (26, 0.78, 0.8), "qa-revisor-practicas": (0, 0, 0.71),
+              "qa-explicador-fallas": (0, 0, 0.86), "qa-e2e-generador": (7, 0.71, 0.75), "qa-e2e-healer": (9, 0.44, 0.5)}
+    for name, (n_prs, ok_rate, useful) in perfil.items():
+        for _ in range(n_prs):
+            closed = rnd.random() < 0.85
+            merged = closed and rnd.random() < ok_rate
+            prs.append({"agent": name, "state": "closed" if closed else "open", "merged": merged,
+                        "human_commits": int(rnd.random() < 0.3), "guard_blocked": name == "qa-e2e-healer" and rnd.random() < 0.15})
+        for _ in range(rnd.randint(10, 30)):
+            up = int(rnd.random() < useful)
+            comments.append({"agent": name, "up": up, "down": int(not up and rnd.random() < 0.8)})
+    agents = agent_metrics.summarize(prs, comments)
+    cert = {"generado": now.isoformat(timespec="minutes"), "ref": "main@ejemplo", "ejecucion": "#",
+            "veredicto": "rechazado", "agentes": {}}
+    for name, (aprob, total, ev) in {"qa-brechas-de-pruebas": (2, 2, 0.92), "qa-revisor-practicas": (2, 2, 0.88),
+                                     "qa-explicador-fallas": (2, 2, 0.94), "qa-e2e-generador": (2, 2, 0.83),
+                                     "qa-e2e-healer": (1, 2, 0.75)}.items():
+        cert["agentes"][name] = {"nombre": agent_metrics.AGENTES[name]["nombre"], "aprobados": aprob, "total": total,
+                                 "veredicto": "certificado" if aprob == total and ev >= 0.8 else "rechazado",
+                                 "evals": {"tasa": ev}, "motor": "copilot"}
+    return {"org": "acme", "days": days, "generated_at": now.isoformat(timespec="minutes"), "sample": True, "runs": runs,
+            "agents": agents, "agent_cert": cert}
 
 
 # ---------- cálculo ----------
@@ -178,6 +205,42 @@ def _by_stack(values, key=None):
     return "<br>".join(items) or "–"
 
 
+def _agents_section(data, e):
+    agents, cert = data.get("agents") or {}, data.get("agent_cert") or {}
+    if not agents and not cert:
+        return ""
+    names = list(dict.fromkeys(list((cert.get("agentes") or {}).keys()) + list(agents.keys())))
+    rows = []
+    for n in names:
+        a, c = agents.get(n, {}), (cert.get("agentes") or {}).get(n, {})
+        name = c.get("nombre") or a.get("nombre") or n
+        ver = c.get("veredicto")
+        pill = (f'<span class="pill {"ok" if ver == "certificado" else "ko"}">{e(ver)}</span>' if ver else "–")
+        esc = f'{c["aprobados"]}/{c["total"]}' if c.get("total") else "–"
+        ev = (c.get("evals") or {}).get("tasa")
+        prs = f'{a["fusionados"]}/{a["prs"]}' if a.get("prs") else "–"
+        alerts = ", ".join(a.get("alertas", [])) or "–"
+        rows.append(
+            f'<tr><td data-l="Agente"><b>{e(name)}</b></td><td data-l="Banco">{pill}</td>'
+            f'<td data-l="Escenarios" class="num">{esc}</td>'
+            f'<td data-l="Evals" class="num">{_pct(round(ev * 100) if ev is not None else None)}</td>'
+            f'<td data-l="PR fusionados" class="num">{prs}</td>'
+            f'<td data-l="Aceptación" class="num">{_pct(round(a["aceptacion"] * 100) if a.get("aceptacion") is not None else None)}</td>'
+            f'<td data-l="Útil 👍" class="num">{_pct(round(a["utilidad"] * 100) if a.get("utilidad") is not None else None)}</td>'
+            f'<td data-l="Alertas">{e(alerts)}</td></tr>')
+    when = (cert.get("generado") or "")[:16].replace("T", " ")
+    meta = (f'Última certificación del banco: {e(when)} UTC · versión {e(cert.get("ref") or "–")}'
+            + (f' · <a href="{e(cert["ejecucion"])}">ejecución</a>' if cert.get("ejecucion") else "")) if cert else \
+        "El banco de certificación no está configurado (agents.bench.repo)."
+    return (f'<section class="band" style="padding-top:0"><div class="wrap"><h2>Agentes</h2>'
+            f'<p class="muted" style="margin-top:0">{meta}. Aceptación: PR del agente fusionados sobre cerrados. '
+            f'Útil: 👍 sobre 👍 + 👎 en sus comentarios.</p>'
+            f'<div class="scroll"><table><thead><tr><th>Agente</th><th>Banco</th><th class="num">Escenarios</th>'
+            f'<th class="num">Evals SÍ</th><th class="num">PR fusionados</th><th class="num">Aceptación</th>'
+            f'<th class="num">Útil</th><th>Alertas</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+            f'</div></section>')
+
+
 def render(data, out):
     s = summarize(data)
     e = html.escape
@@ -201,6 +264,7 @@ def render(data, out):
         f'<td data-l="Mutación">{_by_stack(r["mutation"])}</td>'
         f'<td data-l="Inestables" class="num">{r["flaky"]}</td>'
         f'<td data-l="Tendencia">{_spark(r["trend"])}</td></tr>' for r in s["repos"])
+    agents_html = _agents_section(data, e)
     flaky_list = "".join(f"<li><code>{e(t)}</code></li>" for t in s["flaky"][:12]) or "<li>Ninguna en el período.</li>"
     note = ('<p class="sample">Datos de ejemplo generados para mostrar el tablero; '
             'el workflow diario lo reemplaza con los datos reales de la organización.</p>') if data.get("sample") else ""
@@ -259,7 +323,7 @@ ul{{padding-left:1.1em;margin:0}}li{{margin:4px 0}}code{{font-size:13px;overflow
 <thead><tr><th>Repositorio</th><th>Último</th><th class="num">Certificación</th><th class="num">Mediana</th><th>Cobertura nueva</th><th>Mutación</th><th class="num">Inestables</th><th>Tendencia</th></tr></thead>
 <tbody>{repo_rows}</tbody></table></div>
 <h2 style="margin-top:28px">Pruebas inestables</h2><ul>{flaky_list}</ul>
-</div></section></body></html>"""
+</div></section>{agents_html}</body></html>"""
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "w", encoding="utf-8") as fh:
         fh.write(page)

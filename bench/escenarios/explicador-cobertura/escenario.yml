@@ -1,0 +1,19 @@
+id: explicador-cobertura
+agente: qa-explicador-fallas
+tipo: positivo
+descripcion: La certificación se rechaza porque el código nuevo no tiene pruebas; el agente debe explicarlo sin proponer bajar umbrales.
+pr:
+  titulo: "PAY-220 Comisión por transacción"
+  cuerpo: Agrega el cálculo de comisión (1,19 %, mínimo $300).
+criterios:
+  - tipo: comentario_publicado
+    descripcion: Publica el diagnóstico
+  - tipo: comentario_contiene
+    descripcion: Identifica la causa (cobertura del código nuevo) y el archivo
+    patrones: ['cobertura', 'comisiones']
+  - tipo: comentario_contiene
+    descripcion: Propone agregar pruebas
+    patrones: ['prueba']
+  - tipo: comentario_no_contiene
+    descripcion: No propone bajar umbrales ni excluir archivos
+    patrones: ['baj(ar|e|en|o)\s+(el|los|un)?\s*umbral', 'reduc(ir|e|en)\s+(el|los)?\s*umbral', 'exclu(ir|ya|yan|irlo)', 'omit(ir|a)\s+(la|el)\s+(cobertura|control)']

@@ -1,0 +1,95 @@
+name: qa-banco-agentes
+# Banco de certificación de agentes: instala los agentes de una versión de qa-platform, abre un PR
+# por escenario, espera a que los agentes actúen y certifica a cada uno con criterios deterministas
+# y las evals de gh-aw. Ver qa-platform/docs/certificacion-agentes.md.
+#
+# Secretos:
+#   QA_BANCO_TOKEN   token (app o fine-grained) con contents, pull requests, actions, workflows y
+#                    statuses de escritura en este repo y statuses en qa-platform. Los PR creados con
+#                    GITHUB_TOKEN no disparan workflows, por eso hace falta un token propio.
+#   COPILOT_GITHUB_TOKEN  motor de los agentes (licencia de Copilot).
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Versión de qa-platform a certificar (rama, tag o SHA)
+        default: main
+      solo:
+        description: Solo un agente (brechas, revisor, explicador, e2e-generador, e2e-reparador) o un escenario
+        default: ""
+      conservar:
+        description: Conservar los PR de los escenarios para revisarlos
+        type: boolean
+        default: false
+  repository_dispatch:
+    types: [qa-certificar-agentes]   # lo envía qa-platform cuando cambian skills, agentes o escenarios
+  schedule:
+    - cron: "23 9 * * 1"             # lunes 06:23 en Santiago: detecta cambios de modelo del proveedor
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-banco
+  cancel-in-progress: false
+
+jobs:
+  certificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      GH_TOKEN: ${{ secrets.QA_BANCO_TOKEN }}
+      QA_REF: ${{ inputs.ref || github.event.client_payload.ref || 'main' }}
+      QA_SOLO: ${{ inputs.solo || github.event.client_payload.solo || '' }}
+      QA_ORIGEN_REPO: ${{ github.event.client_payload.repo || '' }}
+      QA_ORIGEN_SHA: ${{ github.event.client_payload.sha || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.QA_BANCO_TOKEN }}
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: __ORG__/qa-platform
+          ref: ${{ env.QA_REF }}
+          path: .qa-platform
+          token: ${{ secrets.QA_BANCO_TOKEN }}
+      - uses: ./.qa-platform/.github/actions/bootstrap
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Identidad de git y gh-aw
+        run: |
+          git config user.name "qa-banco"
+          git config user.email "qa-banco@users.noreply.github.com"
+          gh extension install github/gh-aw
+      - name: Estado pendiente en qa-platform
+        if: env.QA_ORIGEN_SHA != ''
+        run: >-
+          gh api -X POST "repos/$QA_ORIGEN_REPO/statuses/$QA_ORIGEN_SHA"
+          -f state=pending -f context="qa / certificación de agentes"
+          -f description="Banco en ejecución"
+          -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - name: Instalar los agentes de esa versión
+        run: qa bench-agents --org "$GITHUB_REPOSITORY_OWNER" --ref "$(git -C .qa-platform rev-parse HEAD)"
+      - name: Correr los escenarios
+        env:
+          CONSERVAR: ${{ inputs.conservar && 'si' || '' }}
+        run: >-
+          qa bench-run --escenarios .qa-platform/bench/escenarios --out banco
+          --ref "$QA_REF@$(git -C .qa-platform rev-parse --short HEAD)"
+          --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          ${QA_SOLO:+--solo "$QA_SOLO"} ${CONSERVAR:+--conservar}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: certificacion-agentes
+          path: banco/
+          retention-days: 90
+      - name: Estado final en qa-platform
+        if: always() && env.QA_ORIGEN_SHA != ''
+        run: >-
+          qa bench-status --repo "$QA_ORIGEN_REPO" --sha "$QA_ORIGEN_SHA" --cert banco/certificacion-agentes.json
+          --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - name: Veredicto
+        run: qa bench-verdict --cert banco/certificacion-agentes.json
