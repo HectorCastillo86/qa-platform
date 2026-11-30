@@ -267,6 +267,11 @@ def _spring_config(policy):
         records.add(S, "Concurrencia de escrituras", "warn", False,
                     "Sin busy_timeout, dos escrituras simultáneas fallan con SQLITE_BUSY. "
                     "Considere ?busy_timeout=5000 y journal_mode=WAL en la URL.")
+    if "transaction_mode" not in low and "begin immediate" not in low:
+        records.add(S, "Transacciones que leen y luego escriben", "warn", False,
+                    "En SQLite una transacción diferida que lee y después escribe falla con SQLITE_BUSY "
+                    "cuando otra conexión escribe, aunque haya busy_timeout. Con xerial, agregue "
+                    "&transaction_mode=IMMEDIATE a la URL para que esperen su turno.")
 
 
 def inspect(policy, db, out_json, baseline_db="", baseline_json=""):

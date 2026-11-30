@@ -13,6 +13,22 @@ runs:
         SUITE: ${{ inputs.suite }}
       run: |
         if qa result --suite "$SUITE"; then echo "failed=false" >> "$GITHUB_OUTPUT"; else echo "failed=true" >> "$GITHUB_OUTPUT"; fi
+    # Si la suite falló con la app levantada, sus logs explican la causa (p. ej. SQLITE_BUSY en carga).
+    - if: steps.result.outputs.failed == 'true' && env.QA_APP_UP == 'true'
+      shell: bash
+      env:
+        SUITE: ${{ inputs.suite }}
+      run: |
+        cmd="$(qa get app.logs_command)"
+        if [ -z "$cmd" ] && docker compose ps -q 2>/dev/null | grep -q .; then
+          cmd="docker compose logs --no-color --tail 300"
+        fi
+        [ -n "$cmd" ] || exit 0
+        out="$RUNNER_TEMP/qa-results/$SUITE/app.log"
+        mkdir -p "$(dirname "$out")"
+        echo "::group::Logs de la aplicación (últimas líneas)"
+        bash -c "$cmd" 2>&1 | tee "$out" | tail -n 300 || true
+        echo "::endgroup::"
     - uses: actions/upload-artifact@v4
       with:
         name: qa-result-${{ inputs.suite }}

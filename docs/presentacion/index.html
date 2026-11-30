@@ -313,7 +313,8 @@ nav select{max-width:260px}
     with:
       suite: ${{ matrix.suite }}
       stack: ${{ needs.plan.outputs.stack }}
-    secrets: inherit
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
   cobertura:
     needs: [plan, suites]
     uses: mi-org/qa-platform/.github/workflows/coverage-gate.yml@v1
@@ -326,7 +327,8 @@ nav select{max-width:260px}
     with:
       jira-key: ${{ needs.plan.outputs.jira_key }}
       resultado: ${{ contains(needs.*.result, 'failure') &amp;&amp; 'rechazado' || 'certificado' }}
-    secrets: inherit</pre></div>
+    secrets:
+      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}</pre></div>
 </div>
 </div>
 </section>

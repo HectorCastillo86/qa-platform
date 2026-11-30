@@ -40,10 +40,14 @@ BASELINE=()
 if [ -n "${QA_BASE_REF:-}" ]; then
   BASELINE=(--baseline-commit "$(git merge-base "origin/$QA_BASE_REF" HEAD)")
 fi
-qa run --suite "$S" --name "Análisis estático de seguridad (Semgrep)" -- \
-  docker run --rm "${GITSAFE[@]}" -v "$PWD:/src" -v "$OUT:/out" -w /src "$(qa get images.semgrep)" \
-  semgrep scan --config "$(qa get security.semgrep_config)" --metrics off --error \
-  --exclude .qa-platform --sarif --output /out/semgrep.sarif "${BASELINE[@]}"
+# Semgrep deja todos los hallazgos en el SARIF (Code scanning) y solo bloquean las severidades de
+# security.semgrep_block (ERROR, WARNING, INFO), leídas de su salida JSON.
+SEMGREP_LEVELS="$(qa get security.semgrep_block)"
+qa run --suite "$S" --name "Análisis estático de seguridad (Semgrep)" -- bash -c '
+  docker run --rm "$@" && qa findings-gate --file "'"$OUT"'/semgrep.json" --levels "'"${SEMGREP_LEVELS:-ERROR,WARNING}"'"
+' semgrep "${GITSAFE[@]}" -v "$PWD:/src" -v "$OUT:/out" -w /src "$(qa get images.semgrep)" \
+  semgrep scan --config "$(qa get security.semgrep_config)" --metrics off \
+  --exclude .qa-platform --sarif-output=/out/semgrep.sarif --json-output=/out/semgrep.json "${BASELINE[@]}"
 
 if [ "$(qa get security.checkov)" = "true" ]; then
   qa run --suite "$S" --name "Infraestructura como código (Checkov)" -- \

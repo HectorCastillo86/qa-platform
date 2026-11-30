@@ -94,3 +94,48 @@ def perf_compare(summary_path, baseline_path, max_pct):
     records.add("rendimiento", "p95 frente a la línea base", "fail" if delta > max_pct else "ok", True,
                 f"p95 {current:.0f} ms vs {base:.0f} ms ({delta:+.1f} %, máximo +{max_pct} %)")
     return 0
+
+
+
+_LEVEL = {"error": "error", "warning": "warning", "warn": "warning", "note": "info", "info": "info",
+          "none": "info", "critical": "error", "high": "error", "medium": "warning", "low": "info"}
+
+
+def findings_gate(path, levels):
+    """Falla si hay hallazgos en los niveles bloqueantes (error, warning, info).
+
+    Acepta la salida JSON de Semgrep (extra.severity) o un SARIF (level del resultado o de la regla).
+    Todos los hallazgos se publican igual en Code scanning; aquí solo se decide qué bloquea."""
+    block = {_LEVEL.get(x.strip().lower(), x.strip().lower()) for x in levels if x.strip()}
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError) as exc:
+        print(f"No se pudo leer {path}: {exc}")
+        return 1
+    items = []  # (nivel, regla, ubicación)
+    if "runs" in data:
+        for run in data.get("runs", []):
+            rules = {r.get("id"): (r.get("defaultConfiguration") or {}).get("level", "warning")
+                     for r in (run.get("tool", {}).get("driver", {}).get("rules") or [])}
+            for res in run.get("results", []):
+                loc = (res.get("locations") or [{}])[0].get("physicalLocation", {})
+                where = f"{loc.get('artifactLocation', {}).get('uri', '?')}:{loc.get('region', {}).get('startLine', '?')}"
+                items.append((res.get("level") or rules.get(res.get("ruleId"), "warning"), res.get("ruleId") or "", where))
+    else:
+        for res in data.get("results", []):
+            items.append((res.get("extra", {}).get("severity", "WARNING"), res.get("check_id", ""),
+                          f"{res.get('path', '?')}:{res.get('start', {}).get('line', '?')}"))
+    count = {}
+    lines = []
+    for level, rule, where in items:
+        level = _LEVEL.get(str(level).lower(), "warning")
+        count[level] = count.get(level, 0) + 1
+        if level in block:
+            lines.append(f"  [{level}] {rule.split('.')[-1]} en {where}")
+    print("Hallazgos por nivel: " + (", ".join(f"{k}={v}" for k, v in sorted(count.items())) or "ninguno"))
+    print("Bloquean: " + ", ".join(sorted(block)))
+    if lines:
+        print("\n".join(lines))
+        return 1
+    return 0
