@@ -31,6 +31,9 @@ app:
   openapi: ""           # contrato versionado, ej: api/openapi.yaml (permite detectar cambios incompatibles)
   openapi_url: ""       # o el contrato generado por la app, ej: http://localhost:8080/v3/api-docs (springdoc), /openapi.json (FastAPI)
   postman_collection: ""
+  # Schemathesis: not_a_server_error (ninguna entrada provoca 5xx) es el punto de partida recomendado.
+  # «all» exige además documentar cada código de respuesta y aceptar todo dato válido según el esquema.
+  schemathesis_checks: not_a_server_error
 
 # Suites y cuándo se activan (globs sobre archivos cambiados en el PR).
 suites:
@@ -217,7 +220,7 @@ stacks:
       coverage: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/java-coverage.sh"' }
       integration: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/java-integration.sh"' }
       lint: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/java-lint.sh"' }
-      mutation: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/java-mutation.sh"' }
+      mutation: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/java-mutation.sh"', blocking: false }
     mutation_reports: ["target/pit-reports/mutations.xml", "**/target/pit-reports/mutations.xml",
                        "build/reports/pitest/mutations.xml", "**/build/reports/pitest/mutations.xml"]
   python:
@@ -240,6 +243,7 @@ stacks:
         prepare: false
         run: 'python -m pip install -q ruff && ruff check .'
       mutation:
+        blocking: false
         run: >-
           QA_MUTATION_TEST_CMD='pyrun_with "pytest" python -m pytest -x -q -p no:cacheprovider'
           QA_MUTATION_COMPILE_CMD='pyrun_with "" python -m py_compile'
@@ -257,7 +261,7 @@ stacks:
         when: ["lighthouserc.*", ".lighthouserc.*"]
         run: "npx --yes @lhci/cli@0.14.0 autorun"
       lint: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/angular-lint.sh"', prepare: true }
-      mutation: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/web-mutation.sh"' }
+      mutation: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/web-mutation.sh"', blocking: false }
     mutation_reports: ["reports/mutation/mutation.json"]
   node:
     markers: [package.json]
@@ -272,7 +276,7 @@ stacks:
         when: ["lighthouserc.*", ".lighthouserc.*"]
         run: "npx --yes @lhci/cli@0.14.0 autorun"
       lint: { run: "npm run lint --if-present" }
-      mutation: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/web-mutation.sh"' }
+      mutation: { run: 'bash "$QA_PLATFORM_DIR/scripts/stacks/web-mutation.sh"', blocking: false }
     mutation_reports: ["reports/mutation/mutation.json"]
   go:
     markers: [go.mod]

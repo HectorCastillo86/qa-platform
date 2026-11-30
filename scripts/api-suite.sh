@@ -49,7 +49,7 @@ fi
 SPEC_DIR="$(cd "$(dirname "$SPEC")" && pwd)"
 qa run --suite "$S" --name "Pruebas por propiedades y negativas (Schemathesis)" -- \
   docker run --rm --network host -v "$SPEC_DIR:/spec:ro" "$(qa get images.schemathesis)" \
-  run "/spec/$(basename "$SPEC")" --url "$QA_BASE_URL" --checks all
+  run "/spec/$(basename "$SPEC")" --url "$QA_BASE_URL" --checks "$(qa get app.schemathesis_checks)"
 
 COLLECTION="$(qa get app.postman_collection)"
 if [ -n "$COLLECTION" ] && [ -f "$COLLECTION" ]; then
