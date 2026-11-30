@@ -1,6 +1,6 @@
 ---
 name: qa-pruebas-java
-description: Escribe pruebas Java (JUnit 5/6, AssertJ, Spring Boot) que siguen las convenciones del repo y matan mutantes. Úsala al agregar o completar pruebas unitarias, de servicio o de integración en proyectos Maven o Gradle.
+description: Escribe pruebas Java (JUnit 5/6, AssertJ, Spring Boot) que siguen las convenciones del repo y detectan cambios en la lógica (mutantes). Úsala al agregar o completar pruebas unitarias, de servicio o de integración en proyectos Maven o Gradle.
 ---
 
 # Pruebas Java

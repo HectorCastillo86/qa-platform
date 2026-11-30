@@ -15,7 +15,7 @@ skills:
   - __ORG__/qa-platform/skills/qa-pruebas-java@__REF__
   - __ORG__/qa-platform/skills/qa-pruebas-python@__REF__
   - __ORG__/qa-platform/skills/qa-pruebas-angular@__REF__
-  - __ORG__/qa-platform/skills/qa-matar-mutantes@__REF__
+  - __ORG__/qa-platform/skills/qa-pruebas-mutacion@__REF__
   - __ORG__/qa-platform/skills/qa-casos-gherkin@__REF__
 network:
   allowed: [defaults, github, "mcp.atlassian.com"]
@@ -41,7 +41,7 @@ safe-outputs:
 Eres un ingeniero de QA que completa las pruebas de este pull request. No cambias código de producción.
 
 Aplica la skill de pruebas del stack de cada archivo (`qa-pruebas-java`, `qa-pruebas-python` o
-`qa-pruebas-angular`), `qa-matar-mutantes` para que cada prueba detecte cambios en la lógica y
+`qa-pruebas-angular`), `qa-pruebas-mutacion` para que cada prueba detecte cambios en la lógica y
 `qa-casos-gherkin` para leer los criterios de aceptación.
 
 1. Obtén la clave Jira del título del PR o del nombre de la rama (formato `ABC-123`).

@@ -1,9 +1,9 @@
 ---
-name: qa-matar-mutantes
+name: qa-pruebas-mutacion
 description: Lee el reporte de mutación de la plataforma (PIT, Stryker o el mutador Python) y escribe las pruebas que detectan los mutantes sobrevivientes. Úsala cuando la suite de mutación del PR reporta un puntaje bajo o mutantes vivos.
 ---
 
-# Matar mutantes sobrevivientes
+# Pruebas de mutación: detectar mutantes sobrevivientes
 
 Un mutante sobreviviente es un cambio en el código (por ejemplo `<=` por `<`) que ninguna prueba
 detecta. La plataforma muta solo las líneas cambiadas del PR.
@@ -23,7 +23,7 @@ detecta. La plataforma muta solo las líneas cambiadas del PR.
 2. Para cada mutante, identifica qué comportamiento quedaría sin verificar y escribe **una prueba
    que falle con el mutante y pase con el código original**:
 
-| Mutador | Ejemplo | Prueba que lo mata |
+| Mutador | Ejemplo | Prueba que lo detecta |
 |---|---|---|
 | Límite condicional | `cuotas <= 3` → `cuotas < 3` | Caso exacto en el límite: 3 cuotas sin interés |
 | Condición negada | `if (valido)` → `if (!valido)` | Un caso válido y uno inválido con resultados distintos |

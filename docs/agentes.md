@@ -31,7 +31,7 @@ generativos más precisos y consistentes con las convenciones del equipo.
 | Agente | Motor | Disparador | Qué hace | Qué puede escribir | Skills |
 |---|---|---|---|---|---|
 | **Rovo QA Planner** | Rovo (Atlassian) | Historia pasa a «Listo para desarrollo» (Jira Automation) | Convierte criterios de aceptación en escenarios Gherkin | Comentario en la historia; work items de tipo Test | `qa-casos-gherkin` (como instrucciones del agente) |
-| **Brechas de pruebas** | Copilot | PR abierto o actualizado | Escribe pruebas para líneas nuevas sin cubrir y criterios sin prueba | PR hacia la rama del PR, comentario | `qa-pruebas-java`, `qa-pruebas-python`, `qa-pruebas-angular`, `qa-matar-mutantes`, `qa-casos-gherkin` |
+| **Brechas de pruebas** | Copilot | PR abierto o actualizado | Escribe pruebas para líneas nuevas sin cubrir y criterios sin prueba | PR hacia la rama del PR, comentario | `qa-pruebas-java`, `qa-pruebas-python`, `qa-pruebas-angular`, `qa-pruebas-mutacion`, `qa-casos-gherkin` |
 | **Revisor de prácticas** | Copilot | PR abierto o listo para revisión | Revisa el diff contra la guía del equipo | Un comentario con tabla de hallazgos | `qa-revision-practicas` |
 | **Explicador de fallas** | Copilot | Certificación de un PR rechazada | Explica la causa raíz y cómo corregirla | Un comentario en el PR | `qa-diagnostico-certificacion` |
 | **Generador E2E** | Claude | Etiqueta `qa-e2e-generar` en el PR | Planifica y escribe pruebas Playwright desde los escenarios `@front` | PR con plan y pruebas, comentario | `qa-e2e-playwright`, `qa-casos-gherkin` |
@@ -50,7 +50,7 @@ Están en `skills/` de este repositorio, versionadas con la plataforma.
 | [`qa-pruebas-java`](../skills/qa-pruebas-java/SKILL.md) | Pruebas JUnit/AssertJ/Spring Boot: tipos, convenciones, concurrencia, base real | Brechas |
 | [`qa-pruebas-python`](../skills/qa-pruebas-python/SKILL.md) | Pruebas pytest: fixtures, parametrize, tiempo, base real | Brechas |
 | [`qa-pruebas-angular`](../skills/qa-pruebas-angular/SKILL.md) | Pruebas de componentes, servicios y guards con TestBed y harnesses | Brechas |
-| [`qa-matar-mutantes`](../skills/qa-matar-mutantes/SKILL.md) | Leer reportes de mutación y escribir la prueba que mata cada mutante | Brechas |
+| [`qa-pruebas-mutacion`](../skills/qa-pruebas-mutacion/SKILL.md) | Leer reportes de mutación y escribir la prueba que detecta cada mutante | Brechas |
 | [`qa-e2e-playwright`](../skills/qa-e2e-playwright/SKILL.md) | E2E estables: localizadores, esperas, axe, `@smoke` y reglas de reparación | Generador E2E, Reparador E2E |
 | [`qa-revision-practicas`](../skills/qa-revision-practicas/SKILL.md) | Rúbrica de severidad, lista por área y stack, formato de salida | Revisor de prácticas |
 | [`qa-diagnostico-certificacion`](../skills/qa-diagnostico-certificacion/SKILL.md) | Procedimiento de diagnóstico y catálogo de fallas reales del piloto | Explicador de fallas |

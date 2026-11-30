@@ -1,6 +1,6 @@
 ---
 name: qa-pruebas-python
-description: Escribe pruebas Python con pytest que siguen las convenciones del repo, usan fixtures y parametrize, y matan mutantes. Úsala al agregar o completar pruebas en proyectos Python (FastAPI, Django, librerías).
+description: Escribe pruebas Python con pytest que siguen las convenciones del repo, usan fixtures y parametrize, y detectan cambios en la lógica (mutantes). Úsala al agregar o completar pruebas en proyectos Python (FastAPI, Django, librerías).
 ---
 
 # Pruebas Python (pytest)
