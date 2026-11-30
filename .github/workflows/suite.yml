@@ -196,9 +196,24 @@ jobs:
           path: .qa-platform
           token: ${{ secrets.QA_PLATFORM_TOKEN || github.token }}
       - uses: ./.qa-platform/.github/actions/bootstrap
+      # La revisión de dependencias necesita el grafo de dependencias del repo (en privados, además
+      # GitHub Code Security). Si no está disponible se registra como omitida, con la causa.
+      - name: Disponibilidad del grafo de dependencias
+        id: depgraph
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/dependency-graph/compare/$BASE_SHA...$HEAD_SHA" > /dev/null 2> "$RUNNER_TEMP/depgraph.err"; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            cat "$RUNNER_TEMP/depgraph.err"
+          fi
       - name: Revisión de dependencias nuevas
         id: deps
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.depgraph.outputs.available == 'true'
         continue-on-error: true
         uses: actions/dependency-review-action@v4
         with:
@@ -207,7 +222,14 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           OUTCOME: ${{ steps.deps.outcome }}
-        run: qa record --suite seguridad --name "Dependencias nuevas con vulnerabilidades altas" --status "$OUTCOME"
+          AVAILABLE: ${{ steps.depgraph.outputs.available }}
+        run: |
+          NAME="Dependencias nuevas con vulnerabilidades altas"
+          if [ "$AVAILABLE" = "true" ]; then
+            qa record --suite seguridad --name "$NAME" --status "$OUTCOME"
+          else
+            qa skip --suite seguridad --name "$NAME" --reason "El grafo de dependencias no está activo: actívelo en Settings > Security (Advanced Security) del repositorio. Trivy sigue revisando las vulnerabilidades."
+          fi
       - name: Levantar aplicación efímera (DAST)
         run: bash "$QA_PLATFORM_DIR/scripts/start-app.sh" seguridad
       - name: Certificación de seguridad
@@ -215,7 +237,7 @@ jobs:
       - name: Publicar hallazgos en Code scanning
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: ${{ runner.temp }}/qa-results/seguridad/semgrep.sarif
           category: semgrep
