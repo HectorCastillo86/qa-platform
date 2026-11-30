@@ -29,7 +29,11 @@ if [ -z "$START" ] || [ -z "$BASE" ]; then
   exit 0
 fi
 
-qa run --suite "$SUITE" --name "Levantar aplicación" -- bash -c "$START"
+# Si el arranque falla (p. ej. la imagen no compila) no tiene sentido esperar el health check.
+if ! qa run --propagate --suite "$SUITE" --name "Levantar aplicación" -- bash -c "$START"; then
+  echo "QA_APP_UP=false" >> "$GITHUB_ENV"
+  exit 0
+fi
 URL="${HEALTH:-$BASE}"
 for ((elapsed = 0; elapsed < TIMEOUT; elapsed += 5)); do
   if curl -fsS -o /dev/null "$URL"; then

@@ -40,7 +40,9 @@ app:
 suites:
   api:
     requires: [app.openapi, app.openapi_url]
-    paths: ["src/**", "api/**", "app/**", "**/*openapi*"]
+    # Un cambio de dependencias o de imagen (p. ej. subir Spring Boot) cambia el comportamiento en
+    # ejecución: también certifica el contrato y el rendimiento.
+    paths: ["src/**", "api/**", "app/**", "**/*openapi*", "**/pom.xml", "**/build.gradle*", "**/package.json", "**/go.mod", "**/*.csproj", "**/pyproject.toml", "**/requirements*.txt", "**/composer.json", "**/Dockerfile*", "**/docker-compose*.yml", "**/compose*.yml"]
   servicios:
     paths: ["src/**", "app/**", "internal/**", "pkg/**", "lib/**", "**/pom.xml", "**/build.gradle*", "**/package.json", "**/go.mod", "**/*.csproj", "**/pyproject.toml", "**/composer.json"]
   front:
@@ -58,7 +60,7 @@ suites:
     paths: ["src/**", "app/**", "lib/**", "**/*.py", "**/*.java", "**/*.kt", "**/*.ts", "**/*.js"]
   rendimiento:
     requires: perf.script
-    paths: ["src/**", "api/**", "app/**", "perf/**"]
+    paths: ["src/**", "api/**", "app/**", "perf/**", "**/pom.xml", "**/build.gradle*", "**/package.json", "**/go.mod", "**/*.csproj", "**/pyproject.toml", "**/requirements*.txt", "**/composer.json", "**/Dockerfile*", "**/docker-compose*.yml", "**/compose*.yml"]
 
 coverage:
   resolve: strictest          # strictest = regla más exigente entre rama origen y destino | head | base

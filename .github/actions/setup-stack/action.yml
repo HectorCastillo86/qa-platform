@@ -15,6 +15,22 @@ runs:
       with:
         distribution: temurin
         java-version: ${{ fromJson(inputs.toolchain).java }}
+    # Caché de dependencias: cada suite corre en su propio job y, sin caché, todos descargan lo mismo
+    # de Maven Central (que responde 429 si hay muchas descargas seguidas).
+    - if: contains(fromJson(inputs.stack-names), 'java') && hashFiles('**/pom.xml') != ''
+      uses: actions/cache@v4
+      with:
+        path: ~/.m2/repository
+        key: qa-maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+        restore-keys: qa-maven-${{ runner.os }}-
+    - if: contains(fromJson(inputs.stack-names), 'java') && hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') != ''
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: qa-gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+        restore-keys: qa-gradle-${{ runner.os }}-
     - if: contains(fromJson(inputs.stack-names), 'node') || contains(fromJson(inputs.stack-names), 'angular')
       uses: actions/setup-node@v4
       with:
