@@ -630,3 +630,11 @@ def test_findings_gate_solo_bloquea_niveles_configurados(tmp_path, capsys):
     assert extras.findings_gate(_semgrep_json(tmp_path, ["INFO", "ERROR"]), ["ERROR", "WARNING"]) == 1
     assert extras.findings_gate(_semgrep_json(tmp_path, []), ["ERROR"]) == 0
     assert extras.findings_gate(str(tmp_path / "no-existe.json"), ["ERROR"]) == 1
+
+
+def test_run_propagate_devuelve_error_si_falla(capsys):
+    from qa import cli
+    assert cli.main(["run", "--suite", "api", "--name", "ok", "--", "true"]) == 0
+    assert cli.main(["run", "--suite", "api", "--name", "falla", "--", "false"]) == 0
+    assert cli.main(["run", "--propagate", "--suite", "api", "--name", "falla2", "--", "false"]) == 1
+    assert cli.main(["run", "--propagate", "--suite", "api", "--name", "ok2", "--", "true"]) == 0

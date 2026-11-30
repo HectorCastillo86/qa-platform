@@ -41,6 +41,7 @@ def build_parser():
     r.add_argument("--suite", required=True)
     r.add_argument("--name", required=True)
     r.add_argument("--non-blocking", action="store_true")
+    r.add_argument("--propagate", action="store_true", help="Sale con 1 si el comando falló")
     r.add_argument("command", nargs=argparse.REMAINDER)
 
     s = sub.add_parser("skip", help="Registra un control omitido")
@@ -164,8 +165,8 @@ def main(argv=None):
         if not cmd:
             print("Falta el comando después de --", file=sys.stderr)
             return 2
-        records.run_cmd(args.suite, args.name, cmd, blocking=not args.non_blocking)
-        return 0
+        rec = records.run_cmd(args.suite, args.name, cmd, blocking=not args.non_blocking)
+        return 1 if args.propagate and rec["status"] in ("fail", "warn") else 0
     if args.cmd == "skip":
         records.add(args.suite, args.name, "skip", False, args.reason)
         return 0
