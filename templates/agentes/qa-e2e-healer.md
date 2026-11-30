@@ -13,13 +13,17 @@ permissions:
   actions: read
   pull-requests: read
 engine: claude
+# Skills de qa-platform; gh aw compile fija la referencia a un commit.
+skills:
+  - __ORG__/qa-platform/skills/qa-e2e-playwright@__REF__
 network:
   allowed: [defaults, github, node]
 tools:
   github:
     toolsets: [default, actions]
+  # La app corre en localhost dentro del runner; la red externa la limita «network».
   playwright:
-    allowed_domains: ["localhost", "127.0.0.1"]
+    browsers: [chromium]
   edit:
   bash: true
 safe-outputs:
@@ -31,6 +35,8 @@ safe-outputs:
 ---
 
 # Reparador de pruebas E2E
+
+Aplica la skill `qa-e2e-playwright`, sección «Reparar una prueba rota».
 
 1. Descarga el artefacto `qa-evidencia` de la ejecución `${{ github.event.workflow_run.id }}` y revisa
    `certificado.json`. Continúa solo si falló la suite `front` en «E2E y accesibilidad».

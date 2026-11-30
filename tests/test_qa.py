@@ -647,3 +647,43 @@ def test_cambio_de_dependencias_certifica_api_y_rendimiento(pol):
         elegidas = plan.select_suites(p, [archivo])
         assert "api" in elegidas and "rendimiento" in elegidas, archivo
     assert "api" not in plan.select_suites(p, [".github/dependabot.yml"])
+
+
+# ---------- Skills de los agentes ----------
+
+import glob
+import re
+
+import yaml
+
+def _frontmatter(path):
+    texto = open(path, encoding="utf-8").read()
+    assert texto.startswith("---\n"), path
+    return yaml.safe_load(texto.split("---\n")[1]), texto
+
+
+def test_skills_tienen_frontmatter_valido():
+    raiz = os.path.join(os.path.dirname(__file__), "..", "skills")
+    nombres = sorted(os.listdir(raiz))
+    assert len(nombres) >= 8
+    for nombre in nombres:
+        meta, texto = _frontmatter(os.path.join(raiz, nombre, "SKILL.md"))
+        assert meta["name"] == nombre
+        assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", nombre) and len(nombre) <= 64
+        assert 40 <= len(meta["description"]) <= 1024
+        assert len(texto.splitlines()) < 500
+
+
+def test_agentes_referencian_skills_existentes():
+    base = os.path.join(os.path.dirname(__file__), "..")
+    usadas = set()
+    for path in glob.glob(os.path.join(base, "templates", "agentes", "*.md")):
+        meta, _ = _frontmatter(path)
+        assert meta.get("skills"), path
+        for ref in meta["skills"]:
+            m = re.fullmatch(r"__ORG__/qa-platform/skills/([a-z0-9-]+)@__REF__", ref)
+            assert m, ref
+            assert os.path.exists(os.path.join(base, "skills", m.group(1), "SKILL.md")), ref
+            usadas.add(m.group(1))
+    # qa-casos-gherkin también la usa Rovo; todas las skills tienen al menos un agente
+    assert usadas == set(os.listdir(os.path.join(base, "skills")))

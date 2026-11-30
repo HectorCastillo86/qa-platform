@@ -11,13 +11,18 @@ permissions:
   contents: read
   pull-requests: read
 engine: claude
+# Skills de qa-platform; gh aw compile fija la referencia a un commit.
+skills:
+  - __ORG__/qa-platform/skills/qa-e2e-playwright@__REF__
+  - __ORG__/qa-platform/skills/qa-casos-gherkin@__REF__
 network:
   allowed: [defaults, github, node, "mcp.atlassian.com"]
 tools:
   github:
     toolsets: [default]
+  # La app corre en localhost dentro del runner; la red externa la limita «network».
   playwright:
-    allowed_domains: ["localhost", "127.0.0.1"]
+    browsers: [chromium]
   edit:
   bash: true
 mcp-servers:
@@ -36,6 +41,7 @@ safe-outputs:
 
 Trabajas en dos fases, igual que los agentes planner y generator de Playwright.
 No modificas código de la aplicación: solo archivos de pruebas E2E y su plan.
+Aplica las skills `qa-casos-gherkin` (leer escenarios) y `qa-e2e-playwright` (escribir las pruebas).
 
 ## Fase 1: plan
 
