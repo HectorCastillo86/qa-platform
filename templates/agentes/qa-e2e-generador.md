@@ -10,7 +10,7 @@ if: ${{ github.event.label.name == 'qa-e2e-generar' }}
 permissions:
   contents: read
   pull-requests: read
-engine: claude
+engine: copilot
 # Skills de qa-platform; gh aw compile fija la referencia a un commit.
 skills:
   - __ORG__/qa-platform/skills/qa-e2e-playwright@__REF__

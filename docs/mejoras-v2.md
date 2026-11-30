@@ -72,7 +72,7 @@ En la suite `practicas`, compara las pruebas del PR con la rama base:
 - **Aserciones eliminadas**: más aserciones borradas que agregadas en un archivo de pruebas.
 - **Pruebas desactivadas**: `@Disabled`, `@Ignore`, `pytest.mark.skip`, `it.skip`, `test.fixme`…
 
-En PRs de agentes (etiqueta `qa-agente`, ramas `qa/`, `copilot/`, `agent/`, `claude/` o autor bot)
+En PRs de agentes (etiqueta `qa-agente`, ramas `qa/`, `copilot/`, `agent/`, `bot/` o autor bot)
 **bloquea**; en PRs de personas advierte. Todos los agentes de la plataforma etiquetan sus PRs con `qa-agente`.
 
 ## Agentes E2E con Playwright
@@ -86,7 +86,7 @@ workflows agénticos de GitHub:
 - `qa-e2e-healer.md`: cuando la certificación falla en E2E, repara **solo** localizadores y esperas.
   Si la app se comporta distinto, lo reporta como posible defecto. El guardián hace cumplir la regla.
 
-Para trabajo local, los equipos pueden usar los agentes oficiales: `npx playwright init-agents --loop=claude`
+Para trabajo local, los equipos pueden usar los agentes oficiales: `npx playwright init-agents --loop=vscode`
 (o `--loop=vscode`).
 
 ## Pruebas inestables

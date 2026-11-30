@@ -161,7 +161,7 @@ risk:
 # ── Guardián de pruebas: aserciones eliminadas y pruebas desactivadas (bloquea en PRs de agentes) ──
 guard:
   agent_labels: [qa-agente]
-  agent_branch_prefixes: ["qa/", "copilot/", "agent/", "claude/"]
+  agent_branch_prefixes: ["qa/", "copilot/", "agent/", "bot/"]
   assert_pattern: "\\b(assert\\w*|expect|verify|should)\\b|\\.to(Be|Equal|Have|Contain|Throw)"
   skip_pattern: "@Disabled|@Ignore|pytest\\.mark\\.skip|\\b(xit|xdescribe|it\\.skip|test\\.skip|describe\\.skip|test\\.fixme)\\b|\\.skip\\("
 

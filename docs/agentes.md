@@ -34,8 +34,8 @@ generativos más precisos y consistentes con las convenciones del equipo.
 | **Brechas de pruebas** | Copilot | PR abierto o actualizado | Escribe pruebas para líneas nuevas sin cubrir y criterios sin prueba | PR hacia la rama del PR, comentario | `qa-pruebas-java`, `qa-pruebas-python`, `qa-pruebas-angular`, `qa-pruebas-mutacion`, `qa-casos-gherkin` |
 | **Revisor de prácticas** | Copilot | PR abierto o listo para revisión | Revisa el diff contra la guía del equipo | Un comentario con tabla de hallazgos | `qa-revision-practicas` |
 | **Explicador de fallas** | Copilot | Certificación de un PR rechazada | Explica la causa raíz y cómo corregirla | Un comentario en el PR | `qa-diagnostico-certificacion` |
-| **Generador E2E** | Claude | Etiqueta `qa-e2e-generar` en el PR | Planifica y escribe pruebas Playwright desde los escenarios `@front` | PR con plan y pruebas, comentario | `qa-e2e-playwright`, `qa-casos-gherkin` |
-| **Reparador E2E** | Claude | Certificación rechazada por E2E | Repara localizadores y esperas, sin tocar aserciones | PR con reparaciones, comentario | `qa-e2e-playwright` |
+| **Generador E2E** | Copilot | Etiqueta `qa-e2e-generar` en el PR | Planifica y escribe pruebas Playwright desde los escenarios `@front` | PR con plan y pruebas, comentario | `qa-e2e-playwright`, `qa-casos-gherkin` |
+| **Reparador E2E** | Copilot | Certificación rechazada por E2E | Repara localizadores y esperas, sin tocar aserciones | PR con reparaciones, comentario | `qa-e2e-playwright` |
 
 Todos los agentes generativos de GitHub corren con permisos de lectura; sus escrituras pasan por
 *safe outputs* y sus PRs llevan la etiqueta `qa-agente`, que activa el guardián de pruebas.
@@ -63,13 +63,13 @@ Están en `skills/` de este repositorio, versionadas con la plataforma.
 - **Rovo QA Planner:** copie el cuerpo de `qa-casos-gherkin/SKILL.md` en las instrucciones del agente
   en Rovo Studio (ver `docs/jira-rovo.md`).
 - **Desarrolladores:** las mismas skills sirven para Copilot (agente en VS Code, CLI o cloud agent) y
-  Claude Code. Cópielas a `.github/skills/` o `.claude/skills/` del repo, o instálelas con
+  cualquier asistente compatible con el estándar Agent Skills. Cópielas a `.github/skills/` del repo, o instálelas con
   `gh skill install` (GitHub CLI 2.90 o superior; en vista previa).
 
 ### Requisitos de los motores
 
-- Copilot: secreto `COPILOT_GITHUB_TOKEN` con una licencia de Copilot.
-- Claude: secreto `ANTHROPIC_API_KEY`.
+- Copilot: secreto `COPILOT_GITHUB_TOKEN` con una licencia de Copilot. Es el motor de los cinco agentes;
+  gh-aw permite cambiarlo por otro motor compatible en el campo `engine:` sin tocar las instrucciones.
 - Rovo: servidor MCP de Atlassian con `ROVO_MCP_TOKEN` (ver `docs/jira-rovo.md`).
 
 ### Mejorar una skill
