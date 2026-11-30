@@ -379,6 +379,7 @@ def test_sqlite_inspeccion_completa(tmp_path, monkeypatch, pol):
     assert plans["status"] == "fail" and "movimiento" in plans["detail"] and "pago" not in plans["detail"]
     assert recs["SQLite aplica claves foráneas"]["status"] == "warn"
     assert "update" in recs["Hibernate ddl-auto"]["detail"]
+    assert recs["Transacciones que leen y luego escriben"]["status"] == "warn"
     assert recs["Esquema frente a la rama destino"]["status"] == "skip"
     assert set(json.load(open(tmp_path / "out/schema.json"))) == {"cliente", "pago", "movimiento"}
 
@@ -578,3 +579,54 @@ def test_certificado_incluye_metricas(tmp_path, pol):
     cert = json.load(open(out / "certificado.json"))
     assert cert["metrics"]["risk"]["level"] == "alto" and cert["metrics"]["flaky"] == ["A#b"]
     assert "**Riesgo:** alto (72/100)" in (out / "evidencia.md").read_text()
+
+
+# ---------- Ajustes de la primera ejecución del piloto ----------
+
+from qa import extras
+
+def test_sqlite_transaction_mode_immediate_no_advierte(tmp_path, monkeypatch, pol):
+    import sqlite3
+    monkeypatch.chdir(tmp_path)
+    db = tmp_path / "app.db"
+    sqlite3.connect(db).executescript(SCHEMA_OK)
+    (tmp_path / "src/main/resources").mkdir(parents=True)
+    (tmp_path / "src/main/resources/application.properties").write_text(
+        "spring.datasource.url=jdbc:sqlite:/data/app.db?foreign_keys=on&busy_timeout=5000"
+        "&journal_mode=WAL&transaction_mode=IMMEDIATE\n")
+    sqlite_db.inspect(_sqlite_pol(pol), str(db), str(tmp_path / "out/schema.json"))
+    recs = _recs()
+    assert "Transacciones que leen y luego escriben" not in recs
+    assert "Concurrencia de escrituras" not in recs
+    assert "SQLite aplica claves foráneas" not in recs
+
+
+def _sarif(tmp_path, levels):
+    rules = [{"id": "r.info", "defaultConfiguration": {"level": "note"}},
+             {"id": "r.warn", "defaultConfiguration": {"level": "warning"}},
+             {"id": "r.err", "defaultConfiguration": {"level": "error"}}]
+    results = [{"ruleId": f"r.{lv}", "locations": [{"physicalLocation": {
+        "artifactLocation": {"uri": "Dockerfile"}, "region": {"startLine": 2}}}]} for lv in levels]
+    path = tmp_path / "s.sarif"
+    path.write_text(json.dumps({"runs": [{"tool": {"driver": {"rules": rules}}, "results": results}]}))
+    return str(path)
+
+
+def _semgrep_json(tmp_path, severities):
+    path = tmp_path / "semgrep.json"
+    path.write_text(json.dumps({"results": [
+        {"check_id": f"dockerfile.regla-{i}", "path": "Dockerfile", "start": {"line": i},
+         "extra": {"severity": sev}} for i, sev in enumerate(severities, 1)]}))
+    return str(path)
+
+
+def test_findings_gate_solo_bloquea_niveles_configurados(tmp_path, capsys):
+    assert extras.findings_gate(_sarif(tmp_path, ["info", "info"]), ["error", "warning"]) == 0
+    assert extras.findings_gate(_sarif(tmp_path, ["info", "warn"]), ["error", "warning"]) == 1
+    out = capsys.readouterr().out
+    assert "[warning] warn en Dockerfile:2" in out and "[info]" not in out
+    assert extras.findings_gate(_sarif(tmp_path, ["warn"]), ["error"]) == 0
+    assert extras.findings_gate(_semgrep_json(tmp_path, ["INFO", "INFO"]), ["ERROR", "WARNING"]) == 0
+    assert extras.findings_gate(_semgrep_json(tmp_path, ["INFO", "ERROR"]), ["ERROR", "WARNING"]) == 1
+    assert extras.findings_gate(_semgrep_json(tmp_path, []), ["ERROR"]) == 0
+    assert extras.findings_gate(str(tmp_path / "no-existe.json"), ["ERROR"]) == 1

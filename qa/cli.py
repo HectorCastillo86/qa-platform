@@ -87,6 +87,10 @@ def build_parser():
     si.add_argument("--baseline-db", default="")
     si.add_argument("--baseline-json", default="")
 
+    sg = sub.add_parser("findings-gate", help="Falla si un JSON de Semgrep o un SARIF tiene hallazgos bloqueantes")
+    sg.add_argument("--file", required=True)
+    sg.add_argument("--levels", default="error")
+
     pf = sub.add_parser("perf-compare")
     pf.add_argument("--summary", required=True)
     pf.add_argument("--baseline", required=True)
@@ -190,6 +194,8 @@ def main(argv=None):
         return 0 if ok or not args.quiet else 1
     if args.cmd == "sqlite-inspect":
         return sqlite_db.inspect(policy, args.db, args.out, args.baseline_db, args.baseline_json)
+    if args.cmd == "findings-gate":
+        return extras.findings_gate(args.file, args.levels.split(","))
     if args.cmd == "perf-compare":
         return extras.perf_compare(args.summary, args.baseline, float(get(policy, "perf.max_p95_regression_pct", 10)))
     if args.cmd == "certify":

@@ -39,6 +39,11 @@ on:
       head_ref:
         description: Rama evaluada
         value: ${{ jobs.plan.outputs.head_ref }}
+    # Secretos explícitos (sin «secrets: inherit»): cada workflow recibe solo lo que usa.
+    secrets:
+      QA_PLATFORM_TOKEN:
+        description: Token de lectura de qa-platform si es privado y está en otra organización
+        required: false
 
 env:
   QA_PLATFORM_REPO: ${{ inputs.platform-repo || format('{0}/qa-platform', github.repository_owner) }}

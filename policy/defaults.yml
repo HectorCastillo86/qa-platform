@@ -27,6 +27,7 @@ app:
   start_command: ""     # ej: docker compose -f docker-compose.ci.yml up -d --build --wait
   base_url: ""          # ej: http://localhost:8080
   health_url: ""        # ej: http://localhost:8080/actuator/health
+  logs_command: ""                 # si falla una suite, se imprimen estos logs (vacío = docker compose logs si hay contenedores)
   startup_timeout: 180
   openapi: ""           # contrato versionado, ej: api/openapi.yaml (permite detectar cambios incompatibles)
   openapi_url: ""       # o el contrato generado por la app, ej: http://localhost:8080/v3/api-docs (springdoc), /openapi.json (FastAPI)
@@ -129,6 +130,7 @@ security:
   severity: "CRITICAL,HIGH"
   trivy_blocking: true
   semgrep_config: "p/default"
+  semgrep_block: "ERROR,WARNING"   # severidades que bloquean; INFO solo se reporta en Code scanning
   dast: true
   dast_blocking: false
   checkov: false

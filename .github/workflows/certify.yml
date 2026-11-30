@@ -23,6 +23,20 @@ on:
       platform-repo:
         type: string
         default: ""
+    # Secretos explícitos (sin «secrets: inherit»): cada workflow recibe solo lo que usa.
+    secrets:
+      QA_PLATFORM_TOKEN:
+        description: Token de lectura de qa-platform si es privado y está en otra organización
+        required: false
+      JIRA_BASE_URL:
+        description: URL de Jira Cloud
+        required: false
+      JIRA_USER_EMAIL:
+        description: Correo de la cuenta de servicio de Jira
+        required: false
+      JIRA_API_TOKEN:
+        description: Token de API de Jira
+        required: false
 
 env:
   QA_PLATFORM_REPO: ${{ inputs.platform-repo || format('{0}/qa-platform', github.repository_owner) }}
