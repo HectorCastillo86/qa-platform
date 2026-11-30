@@ -343,7 +343,7 @@ nav select{max-width:260px}
 <li><b>Lectura por defecto:</b> el agente no tiene permisos de escritura.</li>
 <li><b>Safe outputs:</b> las escrituras (comentario, PR) se validan y aplican en jobs separados.</li>
 <li><b>Red restringida:</b> solo los dominios declarados, por ejemplo el MCP de Atlassian.</li>
-<li><b>Motor intercambiable:</b> Copilot, Claude o Codex según la tarea.</li>
+<li><b>Motor intercambiable:</b> Copilot u otro motor compatible con gh-aw, según la tarea.</li>
 </ul>
 <p>Con el mismo patrón se crean el revisor de buenas prácticas, el explicador de fallas de CI y el agente de datos de prueba.</p>
 <p class="s">Ejemplo ilustrativo: validar las claves exactas con <code>gh aw compile</code> antes de usarlo.</p>
@@ -357,7 +357,7 @@ nav select{max-width:260px}
 <span class="k1">permissions:</span>
   contents: read
   pull-requests: read
-<span class="k1">engine:</span> copilot        <span class="cm"># o claude / codex</span>
+<span class="k1">engine:</span> copilot        <span class="cm"># intercambiable</span>
 <span class="k1">network:</span>
   allowed: [defaults, github, "mcp.atlassian.com"]
 <span class="k1">tools:</span>
