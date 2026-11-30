@@ -1,11 +1,10 @@
 name: agentes-recertificar
-# Cuando cambian skills, agentes, escenarios o el evaluador, pide al banco que certifique esa versión.
-# El banco devuelve el estado «qa / certificación de agentes» al commit: exíjalo en la regla de rama
-# de main para que ningún cambio en los agentes se fusione sin recertificarlos.
+# Estado «qa / certificación de agentes» en cada PR, para poder exigirlo en la regla de rama de main:
+# - Si el PR no toca skills, agentes, escenarios ni el evaluador: éxito inmediato.
+# - Si los toca: pide al banco que certifique esa versión; el banco responde con el estado final.
 # Requiere la variable QA_BANCO_REPO (ej. ORG/qa-agentes-banco) y el secreto QA_BANCO_TOKEN.
 on:
   pull_request:
-    paths: ["skills/**", "templates/agentes/**", "bench/**", "qa/agent_eval.py", "qa/bench.py"]
   push:
     branches: [main]
     paths: ["skills/**", "templates/agentes/**", "bench/**", "qa/agent_eval.py", "qa/bench.py"]
@@ -13,23 +12,39 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
+  statuses: write
 
 jobs:
   solicitar:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Pedir certificación al banco
+      - name: Pedir certificación al banco (o aprobar si no cambian los agentes)
         env:
-          GH_TOKEN: ${{ secrets.QA_BANCO_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          BANCO_TOKEN: ${{ secrets.QA_BANCO_TOKEN }}
           BANCO: ${{ vars.QA_BANCO_REPO }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
-          if [ -z "$BANCO" ] || [ -z "$GH_TOKEN" ]; then
-            echo "::notice::Banco no configurado (vars.QA_BANCO_REPO y secrets.QA_BANCO_TOKEN): no se recertifica."
+          CONTEXTO="qa / certificación de agentes"
+          estado() { gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$1" -f context="$CONTEXTO" -f description="$2" > /dev/null; }
+          if [ -n "$PR" ]; then
+            cambios="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')"
+            if ! grep -qE '^(skills/|templates/agentes/|bench/|qa/agent_eval\.py|qa/bench\.py)' <<< "$cambios"; then
+              estado success "Sin cambios en agentes, skills ni escenarios"
+              echo "El PR no cambia los agentes: no requiere recertificación."
+              exit 0
+            fi
+          fi
+          if [ -z "$BANCO" ] || [ -z "$BANCO_TOKEN" ]; then
+            estado success "Banco no configurado: sin recertificar"
+            echo "::warning::Cambian los agentes pero el banco no está configurado (vars.QA_BANCO_REPO y secrets.QA_BANCO_TOKEN)."
             exit 0
           fi
-          gh api -X POST "repos/$BANCO/dispatches" --input - <<EOF
+          estado pending "Certificación solicitada al banco"
+          GH_TOKEN="$BANCO_TOKEN" gh api -X POST "repos/$BANCO/dispatches" --input - <<EOF
           {"event_type": "qa-certificar-agentes",
            "client_payload": {"ref": "$SHA", "sha": "$SHA", "repo": "$GITHUB_REPOSITORY"}}
           EOF

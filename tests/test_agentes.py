@@ -331,7 +331,9 @@ def test_workflow_del_banco_y_recertificacion():
         assert cmd in steps
     assert "qa-certificar-agentes" in banco[True]["repository_dispatch"]["types"]
     rec = yaml.safe_load(open(os.path.join(PLATFORM_DIR, ".github", "workflows", "agentes-recertificar.yml"), encoding="utf-8"))
-    assert "skills/**" in rec[True]["pull_request"]["paths"]
+    assert "skills/**" in rec[True]["push"]["paths"] and rec[True]["pull_request"] is None  # todo PR recibe el estado
+    script = rec["jobs"]["solicitar"]["steps"][0]["run"]
+    assert "qa / certificación de agentes" in script and "^(skills/|templates/agentes/|bench/" in script
 
 
 # ---------- métricas en producción y tablero ----------
