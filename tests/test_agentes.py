@@ -305,6 +305,21 @@ def test_wait_quiet_y_estado(tmp_path):
     assert bench.verdict(str(cert)) == 0 and bench.verdict(str(tmp_path / "no.json")) == 1
 
 
+def test_wait_quiet_no_espera_al_propio_banco(monkeypatch):
+    # La ejecución del banco está en curso mientras espera: no debe contarse como pendiente.
+    monkeypatch.setenv("GITHUB_RUN_ID", "77")
+    propio = {"id": 77, "status": "in_progress", "path": ".github/workflows/qa-banco.yml"}
+    en_cola = {"id": 78, "status": "queued", "path": ".github/workflows/qa-banco.yml"}
+
+    class G(FakeGH):
+        def api(self, path, method="GET", fields=None, paginate=False):
+            return {"workflow_runs": [propio, en_cola]}
+    t = {"now": 0}
+    assert bench.wait_quiet(G(), "2026-01-01T00:00:00Z", 1000, poll_s=10, min_wait_s=0,
+                            sleep=lambda s: t.__setitem__("now", t["now"] + s), clock=lambda: t["now"])
+    assert t["now"] == 20
+
+
 def test_certificacion_del_pr_del_agente():
     body = "<!-- qa-certificacion -->\n### ✅ Certificado\n\n**Riesgo:** bajo · **Mutación:** python 87,5 %, java 70 %"
     assert bench._certification([{"body": "hola"}, {"body": body}]) == {
