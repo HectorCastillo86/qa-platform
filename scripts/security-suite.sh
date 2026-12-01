@@ -43,11 +43,15 @@ fi
 # Semgrep deja todos los hallazgos en el SARIF (Code scanning) y solo bloquean las severidades de
 # security.semgrep_block (ERROR, WARNING, INFO), leídas de su salida JSON.
 SEMGREP_LEVELS="$(qa get security.semgrep_block)"
+SEMGREP_EXCLUDE=(--exclude .qa-platform)
+while IFS= read -r pattern; do
+  [ -n "$pattern" ] && SEMGREP_EXCLUDE+=(--exclude "$pattern")
+done < <(qa get security.semgrep_exclude | jq -r '.[]? // empty')
 qa run --suite "$S" --name "Análisis estático de seguridad (Semgrep)" -- bash -c '
   docker run --rm "$@" && qa findings-gate --file "'"$OUT"'/semgrep.json" --levels "'"${SEMGREP_LEVELS:-ERROR,WARNING}"'"
 ' semgrep "${GITSAFE[@]}" -v "$PWD:/src" -v "$OUT:/out" -w /src "$(qa get images.semgrep)" \
   semgrep scan --config "$(qa get security.semgrep_config)" --metrics off \
-  --exclude .qa-platform --sarif-output=/out/semgrep.sarif --json-output=/out/semgrep.json "${BASELINE[@]}"
+  "${SEMGREP_EXCLUDE[@]}" --sarif-output=/out/semgrep.sarif --json-output=/out/semgrep.json "${BASELINE[@]}"
 
 if [ "$(qa get security.checkov)" = "true" ]; then
   qa run --suite "$S" --name "Infraestructura como código (Checkov)" -- \

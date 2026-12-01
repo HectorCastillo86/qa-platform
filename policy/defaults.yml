@@ -133,6 +133,9 @@ security:
   trivy_blocking: true
   semgrep_config: "p/default"
   semgrep_block: "ERROR,WARNING"   # severidades que bloquean; INFO solo se reporta en Code scanning
+  # Rutas que Semgrep no analiza. Los .lock.yml los genera gh aw compile (no se editan a mano) y el
+  # compilador ya aplica sus propias reglas: acciones fijadas a SHA, fuga de secretos, permisos.
+  semgrep_exclude: [".github/workflows/*.lock.yml"]
   dast: true
   dast_blocking: false
   checkov: false
