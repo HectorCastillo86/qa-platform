@@ -420,3 +420,12 @@ def test_tablero_lista_repos_de_organizacion_o_de_cuenta_personal(monkeypatch):
     monkeypatch.setattr(dashboard, "_gh", fake)
     assert dashboard.list_repos("acme") == ["acme/qa-platform", "acme/qa-piloto-pagos"]
     assert calls == ["/orgs/acme/repos?per_page=100", "/users/acme/repos?per_page=100&type=owner"]
+
+
+def test_tablero_crea_la_carpeta_de_salida(monkeypatch, tmp_path):
+    monkeypatch.setattr(dashboard, "list_repos", lambda org: [])
+    monkeypatch.setattr(dashboard.agent_metrics, "collect", lambda *a, **k: {})
+    monkeypatch.setattr(dashboard.agent_metrics, "latest_bench", lambda *a, **k: None)
+    out = tmp_path / "site" / "data.json"
+    dashboard.collect("acme", out=str(out))
+    assert json.loads(out.read_text(encoding="utf-8"))["runs"] == []
