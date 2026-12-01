@@ -48,9 +48,6 @@ pre-agent-steps:
           (cd "$d" && npm ci --ignore-scripts --no-audit --no-fund) || true
         fi
       done
-      for d in . web; do
-        if [ -f "$d/node_modules/.bin/playwright" ]; then (cd "$d" && npx playwright install chromium) || true; fi
-      done
 safe-outputs:
   create-pull-request:
     title-prefix: "QA E2E: "
@@ -97,8 +94,8 @@ Aplica las skills `qa-casos-gherkin` (leer escenarios) y `qa-e2e-playwright` (es
    - Esperas por estado (`expect(...).toBeVisible()`), nunca `waitForTimeout`.
    - Una verificación de accesibilidad con `@axe-core/playwright` en cada página nueva.
    - Etiqueta `@smoke` solo en el camino feliz principal.
-5. Ejecuta `npx playwright test e2e/<clave>` tres veces (las dependencias y Chromium ya están
-   instalados; no intentes instalar paquetes). Conserva solo las pruebas que pasan las tres.
+5. Ejecuta `npx playwright test e2e/<clave>` tres veces (las dependencias ya están instaladas y
+   Chromium lo provee gh-aw; no intentes instalar paquetes). Conserva solo las pruebas que pasan las tres.
 6. Abre un PR hacia la rama de este PR con el plan y las pruebas, y comenta un resumen que empiece
    con `### Pruebas E2E generadas`: escenarios cubiertos, pendientes y por qué. Termina el
    comentario con esta línea:
