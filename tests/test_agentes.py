@@ -409,3 +409,14 @@ def test_tickets_de_agentes_rechazados(monkeypatch, pol):
     assert creado["fields"]["labels"] == ["qa-agentes", "qa-agente-rechazado-e2e-reparador"]
     assert "e2e-reparador-comportamiento → pr_creado-1: 1 PR del agente" in creado["fields"]["description"]
     assert ("POST", "/rest/api/2/issue/QA-9/transitions", {"transition": {"id": "31"}}) in calls
+
+
+def test_tablero_lista_repos_de_organizacion_o_de_cuenta_personal(monkeypatch):
+    calls = []
+
+    def fake(args):
+        calls.append(args[2])
+        return None if args[2].startswith("/orgs/") else "acme/qa-platform\nacme/qa-piloto-pagos\n"
+    monkeypatch.setattr(dashboard, "_gh", fake)
+    assert dashboard.list_repos("acme") == ["acme/qa-platform", "acme/qa-piloto-pagos"]
+    assert calls == ["/orgs/acme/repos?per_page=100", "/users/acme/repos?per_page=100&type=owner"]

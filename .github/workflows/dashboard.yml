@@ -22,38 +22,58 @@ concurrency:
 jobs:
   construir:
     runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.token.outputs.ok }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           path: .qa-platform
+      # Token para leer las ejecuciones de todos los repos: la GitHub App de Action Factory si está
+      # configurada; si no, el secreto QA_TABLERO_TOKEN (token fine-grained con Actions: read).
       - id: app
+        if: vars.QA_APP_ID != ''
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ vars.QA_APP_ID }}
           private-key: ${{ secrets.QA_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-      - uses: ./.qa-platform/.github/actions/bootstrap
-      - name: Reunir certificados
+      - id: token
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          PAT: ${{ secrets.QA_TABLERO_TOKEN }}
+        run: |
+          if [ -n "$APP_TOKEN$PAT" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Tablero sin token (vars.QA_APP_ID o secrets.QA_TABLERO_TOKEN): no se genera."
+          fi
+      - uses: ./.qa-platform/.github/actions/bootstrap
+        if: steps.token.outputs.ok == 'true'
+      - name: Reunir certificados
+        if: steps.token.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || secrets.QA_TABLERO_TOKEN }}
           DAYS: ${{ inputs.days || '30' }}
           BANCO: ${{ vars.QA_BANCO_REPO }}
         # También reúne las métricas de los agentes y la última certificación del banco (si está configurado).
         run: qa dashboard-collect --org "$GITHUB_REPOSITORY_OWNER" --days "$DAYS" --banco "$BANCO" --out site/data.json
       - name: Generar tablero
+        if: steps.token.outputs.ok == 'true'
         run: qa dashboard-render --data site/data.json --out site/index.html
       - uses: actions/upload-artifact@v4
+        if: steps.token.outputs.ok == 'true'
         with:
           name: tablero
           path: site/
           retention-days: 30
       - uses: actions/upload-pages-artifact@v3
+        if: steps.token.outputs.ok == 'true'
         with:
           path: site/
 
   publicar:
     needs: construir
+    if: needs.construir.outputs.ok == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
