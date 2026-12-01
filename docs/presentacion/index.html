@@ -132,6 +132,46 @@ nav select{max-width:260px}
 @media(max-width:760px){.line{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:20px}.line::before{display:none}}
 @media(max-width:600px){.g2,.g4,.arch{grid-template-columns:minmax(0,1fr)}.ly{border-right:0;border-bottom:1px solid var(--line)}.line{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctl{grid-template-columns:minmax(0,1fr)}nav .t,nav select{display:none}table{font-size:13px}th,td{padding:6px 4px}.tl{grid-template-columns:minmax(0,1fr)}.tl dt{text-align:left;padding-bottom:0}.tl dd{border-top:0;padding-top:2px}.code pre{font-size:12.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);text-align:left}}
 </style>
+<style>
+/* Diagramas técnicos (usan las variables del tema) */
+svg.tdg{width:100%;height:auto;display:block;min-width:900px;overflow:visible}
+.tb rect{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.tb.core rect{stroke:var(--teal);stroke-width:1.8}
+.tb.gate rect{stroke:var(--cla);stroke-width:2}
+.tb.ext rect{stroke-dasharray:5 4}
+.tb.off rect{opacity:.45}.tb.off text{opacity:.6}
+.tt{font:700 15px "Libre Franklin",system-ui,sans-serif;fill:var(--ink)}
+.tb.core .tt{fill:var(--teal)}.tb.gate .tt{fill:var(--cla)}
+.tsb{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--mut)}
+.tl2{font:13.5px "Libre Franklin",system-ui,sans-serif;fill:var(--ink);white-space:pre}
+.te{fill:none;stroke:var(--teal);stroke-width:1.8}
+.te.thin{stroke-width:1.2;opacity:.7}
+.te.r{stroke:var(--cla);stroke-dasharray:6 5}
+.ta{fill:var(--teal)}.tr{fill:var(--cla)}
+.tel{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--mut)}
+.tel.r{fill:var(--cla)}
+.ll{stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 4}
+.estado{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 10px;max-width:100%;box-sizing:border-box;margin-top:16px;padding:8px 14px;border:1px solid var(--teal);border-radius:18px;font-weight:600;font-size:15px}
+.estado i{width:10px;height:10px;border-radius:50%;background:var(--teal)}
+.pk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:6px}
+.pk div{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--teal);border-radius:6px;padding:14px}
+.pk strong{display:block;font-size:clamp(30px,3.6vw,46px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--teal)}
+.pk span{display:block;margin-top:6px;font-size:14px}
+.tlp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin-top:22px;position:relative}
+.tlp::before{content:"";position:absolute;left:8px;right:8px;top:8px;height:3px;background:var(--teal)}
+.tlp .ev{position:relative;padding:26px 12px 0 0;font-size:14px}
+.tlp .ev::before{content:"";position:absolute;left:0;top:0;width:18px;height:18px;border-radius:50%;background:var(--card);border:3px solid var(--teal)}
+.tlp .ev.ko::before{border-color:var(--cla)}
+.tlp .ev b{display:block;font-size:16px}
+.loop{display:flex;align-items:stretch;gap:8px;margin-top:6px}
+.lp{flex:1;background:var(--card);border:1px solid var(--line);border-top:3px solid var(--teal);border-radius:6px;padding:12px 14px}
+.lp.k{border-top-color:var(--cla)}
+.lp b{display:block;font-size:16px}.lp span{font-size:14px;color:var(--mut)}
+.la{flex:0 0 26px;align-self:center;height:3px;background:var(--teal);position:relative}
+.la::after{content:"";position:absolute;right:-2px;top:-5px;border:6px solid transparent;border-left:9px solid var(--teal)}
+.hecho{display:inline-block;margin-left:8px;font-size:12px;font-weight:700;color:var(--teal)}
+@media(max-width:900px){.pk{grid-template-columns:repeat(2,minmax(0,1fr))}.tlp{grid-template-columns:minmax(0,1fr);row-gap:12px}.tlp::before{display:none}.loop{flex-direction:column}.la{display:none}}
+</style>
 </head>
 <body>
 <main class="deck" id="deck">
@@ -140,6 +180,7 @@ nav select{max-width:260px}
 <div class="wrap">
 <h1>QA agéntico en GitHub: cada PR llega certificado a Jira</h1>
 <p class="lead" style="margin-top:16px">Un modelo de certificación continua con agentes especialistas por tipo de prueba, Jira + Rovo como fuente de verdad, workflows de Actions generados automáticamente y un validador de cobertura que se adapta a la tecnología del repo y a la rama.</p>
+<p class="estado"><i></i>En funcionamiento: piloto <code>qa-piloto-pagos</code> con 8 PR certificados y <code>main</code> protegido</p>
 </div>
 <div class="field">
 <div class="line">
@@ -204,6 +245,37 @@ nav select{max-width:260px}
 </div>
 </div>
 <p class="s" style="margin-top:14px">Integraciones base: GitHub for Atlassian (ramas, PR, builds y deploys visibles en la historia) y Atlassian Rovo MCP Server (los agentes de GitHub leen y escriben Jira con los permisos de una cuenta de servicio).</p>
+</div>
+</section>
+
+<section class="slide" id="im1" data-t="Implementación">
+<div class="wrap">
+<h2>Implementación: una plataforma central y repos livianos</h2>
+<p class="s" style="margin:0 0 10px">Cada repo trae dos archivos propios (pipeline y política); todo lo demás se versiona una vez en <code>qa-platform</code> y llega a todos con un PR.</p>
+<div class="scroll"><svg class="tdg" viewBox="0 0 1200 450" role="img" aria-label="Cómo se conectan qa-platform, cada repositorio y el banco de agentes"><defs><marker id="ta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ta"/></marker><marker id="tr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="tr"/></marker></defs><g class="tb "><rect x="20" y="20" width="290" height="250" rx="8"/><text class="tt" x="32" y="42">qa-piloto-pagos (cada repo)</text><text class="tl2" x="32" y="64">.github/workflows/qa.yml · 75 líneas</text><text class="tl2" x="32" y="82">.qa/policy.yml · 52 líneas</text><text class="tl2" x="32" y="100">3 agentes gh-aw (.md)</text><text class="tl2" x="32" y="118">Spring Boot 4 · Maven · SQLite</text><text class="tl2" x="32" y="136">Regla de rama:</text><text class="tl2" x="32" y="154">   certificar / veredicto</text><text class="tl2" x="32" y="172">Dependabot con cooldown</text></g><g class="tb core"><rect x="455" y="20" width="300" height="250" rx="8"/><text class="tt" x="467" y="42">qa-platform (central)</text><text class="tl2" x="467" y="64">Workflows reutilizables:</text><text class="tl2" x="467" y="82">   plan · suite · coverage-gate · certify</text><text class="tl2" x="467" y="100">Acciones: bootstrap · setup-stack · finish</text><text class="tl2" x="467" y="118">CLI qa en Python (22 módulos)</text><text class="tl2" x="467" y="136">policy/defaults.yml</text><text class="tl2" x="467" y="154">skills/ (8) · templates/agentes/ (5)</text><text class="tl2" x="467" y="172">bench/ (11 escenarios)</text><text class="tl2" x="467" y="190">self-test: 66 pruebas</text></g><g class="tb "><rect x="900" y="20" width="280" height="250" rx="8"/><text class="tt" x="912" y="42">qa-agentes-banco</text><text class="tl2" x="912" y="64">Proyecto base en verde:</text><text class="tl2" x="912" y="82">   pagos (Python) + simulador web</text><text class="tl2" x="912" y="100">qa-banco.yml</text><text class="tl2" x="912" y="118">Agentes de la versión a probar</text><text class="tl2" x="912" y="136">Cada escenario es un PR real</text></g><g class="tb ext"><rect x="20" y="340" width="290" height="90" rx="8"/><text class="tt" x="32" y="362">Jira + Rovo</text><text class="tl2" x="32" y="384">Historia y casos Gherkin</text><text class="tl2" x="32" y="402">Evidencia y transición</text></g><g class="tb ext"><rect x="455" y="340" width="300" height="90" rx="8"/><text class="tt" x="467" y="362">Action Factory</text><text class="tl2" x="467" y="384">Detecta el stack y abre un PR</text><text class="tl2" x="467" y="402">con qa.yml y la política</text></g><g class="tb ext"><rect x="900" y="340" width="280" height="90" rx="8"/><text class="tt" x="912" y="362">GitHub Pages</text><text class="tl2" x="912" y="384">Tablero de calidad diario</text><text class="tl2" x="912" y="402">Certificados y agentes</text></g><path class="te " d="M310 90 L451 90" marker-end="url(#ta)"/><text class="tel " x="380" y="80" text-anchor="middle">uses: …@main</text><path class="te " d="M455 170 L314 170" marker-end="url(#ta)"/><text class="tel " x="384" y="160" text-anchor="middle">skills@commit</text><path class="te " d="M755 90 L896 90" marker-end="url(#ta)"/><text class="tel " x="826" y="80" text-anchor="middle">dispatch</text><path class="te r" d="M900 170 L759 170" marker-end="url(#tr)"/><text class="tel r" x="830" y="160" text-anchor="middle">estado del commit</text><path class="te " d="M165 270 L165 336" marker-end="url(#ta)"/><text class="tel " x="175" y="308" text-anchor="start">certificación</text><path class="te " d="M455 385 C380 385 380 270 300 270" marker-end="url(#ta)"/><text class="tel " x="330" y="330" text-anchor="middle">PR de instalación</text><path class="te " d="M680 270 C680 310 960 300 1000 336" marker-end="url(#ta)"/><text class="tel " x="870" y="318" text-anchor="middle">tablero diario</text></svg></div>
+</div>
+</section>
+
+<section class="slide" id="im2" data-t="Pipeline en Actions">
+<div class="wrap">
+<h2>El pipeline real: un plan, ocho suites en paralelo y un veredicto</h2>
+<div class="scroll"><svg class="tdg" viewBox="0 0 1200 420" role="img" aria-label="Jobs del workflow qa-certificacion con sus tiempos en el piloto"><defs><marker id="ta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ta"/></marker><marker id="tr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="tr"/></marker></defs><g class="tb core"><rect x="20" y="165" width="170" height="90" rx="8"/><text class="tt" x="32" y="187">plan</text><text class="tl2" x="32" y="209">plan.yml · 18 s</text><text class="tl2" x="32" y="227">stack, cambios, riesgo</text></g><g class="tb core"><rect x="300" y="20" width="260" height="38" rx="7"/><text class="tt" x="314" y="44">suite · api</text><text class="tsb" x="548" y="44" text-anchor="end">1 min 37 s</text></g><path class="te thin" d="M190 210 C245 210 245 39 296 39" marker-end="url(#ta)"/><path class="te thin" d="M560 39 C615 39 615 210 668 210" marker-end="url(#ta)"/><g class="tb core"><rect x="300" y="68" width="260" height="38" rx="7"/><text class="tt" x="314" y="92">suite · servicios</text><text class="tsb" x="548" y="92" text-anchor="end">45 s</text></g><path class="te thin" d="M190 210 C245 210 245 87 296 87" marker-end="url(#ta)"/><path class="te thin" d="M560 87 C615 87 615 210 668 210" marker-end="url(#ta)"/><g class="tb off"><rect x="300" y="116" width="260" height="38" rx="7"/><text class="tt" x="314" y="140">suite · bd</text><text class="tsb" x="548" y="140" text-anchor="end">no aplicó</text></g><path class="te thin" d="M190 210 C245 210 245 135 296 135" marker-end="url(#ta)"/><path class="te thin" d="M560 135 C615 135 615 210 668 210" marker-end="url(#ta)"/><g class="tb off"><rect x="300" y="164" width="260" height="38" rx="7"/><text class="tt" x="314" y="188">suite · front</text><text class="tsb" x="548" y="188" text-anchor="end">no aplicó</text></g><path class="te thin" d="M190 210 C245 210 245 183 296 183" marker-end="url(#ta)"/><path class="te thin" d="M560 183 C615 183 615 210 668 210" marker-end="url(#ta)"/><g class="tb core"><rect x="300" y="212" width="260" height="38" rx="7"/><text class="tt" x="314" y="236">suite · seguridad</text><text class="tsb" x="548" y="236" text-anchor="end">3 min 16 s</text></g><path class="te thin" d="M190 210 C245 210 245 231 296 231" marker-end="url(#ta)"/><path class="te thin" d="M560 231 C615 231 615 210 668 210" marker-end="url(#ta)"/><g class="tb core"><rect x="300" y="260" width="260" height="38" rx="7"/><text class="tt" x="314" y="284">suite · practicas</text><text class="tsb" x="548" y="284" text-anchor="end">16 s</text></g><path class="te thin" d="M190 210 C245 210 245 279 296 279" marker-end="url(#ta)"/><path class="te thin" d="M560 279 C615 279 615 210 668 210" marker-end="url(#ta)"/><g class="tb off"><rect x="300" y="308" width="260" height="38" rx="7"/><text class="tt" x="314" y="332">suite · mutacion</text><text class="tsb" x="548" y="332" text-anchor="end">no aplicó</text></g><path class="te thin" d="M190 210 C245 210 245 327 296 327" marker-end="url(#ta)"/><path class="te thin" d="M560 327 C615 327 615 210 668 210" marker-end="url(#ta)"/><g class="tb core"><rect x="300" y="356" width="260" height="38" rx="7"/><text class="tt" x="314" y="380">suite · rendimiento</text><text class="tsb" x="548" y="380" text-anchor="end">2 min 02 s</text></g><path class="te thin" d="M190 210 C245 210 245 375 296 375" marker-end="url(#ta)"/><path class="te thin" d="M560 375 C615 375 615 210 668 210" marker-end="url(#ta)"/><g class="tb core"><rect x="672" y="165" width="190" height="90" rx="8"/><text class="tt" x="684" y="187">cobertura</text><text class="tl2" x="684" y="209">coverage-gate.yml · 48 s</text><text class="tl2" x="684" y="227">por stack y rama</text></g><g class="tb gate"><rect x="940" y="140" width="240" height="140" rx="8"/><text class="tt" x="952" y="162">certificar / veredicto</text><text class="tl2" x="952" y="184">certify.yml · 14 s</text><text class="tl2" x="952" y="202">check obligatorio</text><text class="tl2" x="952" y="220">comentario en el PR</text><text class="tl2" x="952" y="238">Jira · artefacto qa-evidencia</text></g><path class="te " d="M862 210 C900 210 900 210 936 210" marker-end="url(#ta)"/><text class="tel" x="600" y="408" text-anchor="middle">PR #3 del piloto (Spring Boot 4.0.5 → 4.2.0): 4 min de reloj, ~9 min de runner. Las suites corren en paralelo; cada una es un job.</text></svg></div>
+</div>
+</section>
+
+<section class="slide" id="im3" data-t="Dentro de una suite">
+<div class="wrap">
+<h2>Dentro de una suite: el mismo esqueleto para cualquier tecnología</h2>
+<div class="scroll"><svg class="tdg" viewBox="0 0 1200 300" role="img" aria-label="Pasos dentro de un job de suite"><defs><marker id="ta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ta"/></marker><marker id="tr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="tr"/></marker></defs><g class="tb core"><rect x="20" y="30" width="200" height="110" rx="8"/><text class="tt" x="32" y="52">bootstrap</text><text class="tl2" x="32" y="74">checkout de qa-platform</text><text class="tl2" x="32" y="92">instala la CLI qa</text></g><path class="te " d="M220 85 C232 85 232 85 252 85" marker-end="url(#ta)"/><g class="tb core"><rect x="256" y="30" width="200" height="110" rx="8"/><text class="tt" x="268" y="52">setup-stack</text><text class="tl2" x="268" y="74">Java · Python · Node</text><text class="tl2" x="268" y="92">caché Maven / Gradle</text></g><path class="te " d="M456 85 C468 85 468 85 488 85" marker-end="url(#ta)"/><g class="tb core"><rect x="492" y="30" width="200" height="110" rx="8"/><text class="tt" x="504" y="52">start-app</text><text class="tl2" x="504" y="74">docker compose up --wait</text><text class="tl2" x="504" y="92">health check</text></g><path class="te " d="M692 85 C704 85 704 85 724 85" marker-end="url(#ta)"/><g class="tb gate"><rect x="728" y="30" width="200" height="110" rx="8"/><text class="tt" x="740" y="52">controles</text><text class="tl2" x="740" y="74">qa run --name … -- cmd</text><text class="tl2" x="740" y="92">un registro por control</text></g><path class="te " d="M928 85 C940 85 940 85 960 85" marker-end="url(#ta)"/><g class="tb core"><rect x="964" y="30" width="200" height="110" rx="8"/><text class="tt" x="976" y="52">finish</text><text class="tl2" x="976" y="74">qa result · artefacto</text><text class="tl2" x="976" y="92">logs de la app si falla</text></g><g class="tb ext"><rect x="728" y="180" width="200" height="100" rx="8"/><text class="tt" x="740" y="202">records.json</text><text class="tl2" x="740" y="224">control · estado · bloquea</text><text class="tl2" x="740" y="242">detalle (últimas líneas)</text><text class="tl2" x="740" y="260">no aplica = omitido (78)</text></g><path class="te " d="M828 140 C828 160 828 160 828 176" marker-end="url(#ta)"/><text class="tel" x="20" y="200">Ejemplo, suite seguridad del piloto:</text><text class="tl2" x="20" y="224">Gitleaks · secretos  ✓</text><text class="tl2" x="20" y="242">Trivy · vulnerabilidades  ✓</text><text class="tl2" x="20" y="260">Semgrep · ERROR y WARNING bloquean  ✓</text><text class="tl2" x="20" y="278">Revisión de dependencias  ✓</text><text class="tl2" x="20" y="296">ZAP sobre la app levantada  aviso</text></svg></div>
+<p class="s" style="margin-top:8px">Agregar una tecnología es declarar sus comandos en la política (<code>stacks.&lt;nombre&gt;</code>); el esqueleto no cambia.</p>
+</div>
+</section>
+
+<section class="slide" id="im4" data-t="Política como código">
+<div class="wrap">
+<h2>Política como código: el repo declara solo lo distinto</h2>
+<div class="scroll"><svg class="tdg" viewBox="0 0 1200 330" role="img" aria-label="Cómo se combina la política de la plataforma con la del repositorio"><defs><marker id="ta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ta"/></marker><marker id="tr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="tr"/></marker></defs><g class="tb core"><rect x="20" y="20" width="300" height="130" rx="8"/><text class="tt" x="32" y="42">policy/defaults.yml</text><text class="tl2" x="32" y="64">qa-platform: estándar del equipo</text><text class="tl2" x="32" y="82">stacks, suites, umbrales, riesgo</text><text class="tl2" x="32" y="100">agentes, seguridad, Jira</text></g><g class="tb "><rect x="20" y="180" width="300" height="130" rx="8"/><text class="tt" x="32" y="202">.qa/policy.yml</text><text class="tl2" x="32" y="224">cada repo: solo lo distinto</text><text class="tl2" x="32" y="242">app, BD, rutas críticas</text><text class="tl2" x="32" y="260">excepciones con dueño y fecha</text></g><g class="tb gate"><rect x="420" y="95" width="260" height="140" rx="8"/><text class="tt" x="432" y="117">qa policy · resolve</text><text class="tl2" x="432" y="139">mezcla profunda</text><text class="tl2" x="432" y="157">regla de la rama destino</text><text class="tl2" x="432" y="175">por stack: gana la más estricta</text></g><g class="tb "><rect x="780" y="20" width="400" height="290" rx="8"/><text class="tt" x="792" y="42">Decisión para el PR</text><text class="tl2" x="792" y="64">Rama destino main:</text><text class="tl2" x="792" y="82">   global ≥ 85 % · código nuevo ≥ 90 % · bloquea</text><text class="tl2" x="792" y="100">Rama release/*:</text><text class="tl2" x="792" y="118">   global ≥ 80 % · nuevo ≥ 85 %</text><text class="tl2" x="792" y="136">Rama feature/*:</text><text class="tl2" x="792" y="154">   global informa · nuevo ≥ 80 %</text><text class="tl2" x="792" y="172">Suites según archivos y riesgo</text><text class="tl2" x="792" y="190">Mutación desde riesgo medio (piloto: informa)</text><text class="tl2" x="792" y="208">Semgrep: ERROR y WARNING bloquean</text><text class="tl2" x="792" y="226">Schemathesis piloto: solo 5xx bloquea</text><text class="tl2" x="792" y="244">Rendimiento: p95 ≤ +15 % (piloto)</text></g><path class="te " d="M320 85 C370 85 370 140 416 140" marker-end="url(#ta)"/><path class="te " d="M320 245 C370 245 370 190 416 190" marker-end="url(#ta)"/><path class="te " d="M680 165 C730 165 730 165 776 165" marker-end="url(#ta)"/></svg></div>
+<p class="s" style="margin-top:8px">La política del piloto tiene 52 líneas: arranque con Docker compose, SQLite sin migraciones, rutas críticas, mutación en modo medición y DAST.</p>
 </div>
 </section>
 
@@ -495,6 +567,50 @@ nav select{max-width:260px}
 </div>
 </section>
 
+<section class="slide" id="im5" data-t="Certificación de agentes">
+<div class="wrap">
+<h2>Los agentes también se certifican: banco de escenarios</h2>
+<div class="scroll"><svg class="tdg" viewBox="0 0 1200 330" role="img" aria-label="Secuencia de una ejecución del banco de certificación de agentes"><defs><marker id="ta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ta"/></marker><marker id="tr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="tr"/></marker></defs><g class="tb "><rect x="10" y="10" width="160" height="34" rx="7"/><text class="tt" x="90" y="32" text-anchor="middle">qa-platform</text></g><line class="ll" x1="90" y1="44" x2="90" y2="320"/><g class="tb "><rect x="280" y="10" width="160" height="34" rx="7"/><text class="tt" x="360" y="32" text-anchor="middle">Banco</text></g><line class="ll" x1="360" y1="44" x2="360" y2="320"/><g class="tb "><rect x="560" y="10" width="160" height="34" rx="7"/><text class="tt" x="640" y="32" text-anchor="middle">Agentes (gh-aw)</text></g><line class="ll" x1="640" y1="44" x2="640" y2="320"/><g class="tb gate"><rect x="820" y="10" width="160" height="34" rx="7"/><text class="tt" x="900" y="32" text-anchor="middle">Evaluador qa</text></g><line class="ll" x1="900" y1="44" x2="900" y2="320"/><g class="tb "><rect x="1040" y="10" width="160" height="34" rx="7"/><text class="tt" x="1120" y="32" text-anchor="middle">Jira</text></g><line class="ll" x1="1120" y1="44" x2="1120" y2="320"/><path class="te " d="M90 72 L354 72" marker-end="url(#ta)"/><text class="tel " x="225.0" y="66" text-anchor="middle">PR cambia skills / agentes → dispatch</text><path class="te" d="M360 96 h40 v16 h-36" marker-end="url(#ta)"/><text class="tel" x="410" y="108">instala y compila agentes de esa versión</text><path class="te " d="M360 136 L634 136" marker-end="url(#ta)"/><text class="tel " x="500.0" y="130" text-anchor="middle">abre 11 PR (rama banco/<agente>/…)</text><path class="te " d="M640 168 L366 168" marker-end="url(#ta)"/><text class="tel " x="500.0" y="162" text-anchor="middle">PR, comentarios, evals</text><path class="te " d="M360 200 L894 200" marker-end="url(#ta)"/><text class="tel " x="630.0" y="194" text-anchor="middle">criterios + pruebas + mutación del PR del agente</text><path class="te " d="M900 232 L366 232" marker-end="url(#ta)"/><text class="tel " x="630.0" y="226" text-anchor="middle">veredicto por agente</text><path class="te r" d="M360 264 L96 264" marker-end="url(#tr)"/><text class="tel r" x="225.0" y="258" text-anchor="middle">estado del commit (bloquea el merge)</text><path class="te r" d="M360 296 L1114 296" marker-end="url(#tr)"/><text class="tel r" x="740.0" y="290" text-anchor="middle">ticket si un agente queda rechazado</text></svg></div>
+<p class="s" style="margin-top:8px">11 escenarios (positivos y de contraintención), 37 criterios deterministas y 20 evals de gh-aw. Corre al cambiar skills o agentes y cada lunes.</p>
+</div>
+</section>
+
+<section class="slide" id="pi1" data-t="Ya funciona: el piloto">
+<div class="wrap">
+<h2>Ya funciona: <code>qa-piloto-pagos</code> se certifica en cada PR</h2>
+<div class="pk">
+<div><strong>8</strong><span>PR fusionados, todos certificados (4 de Dependabot)</span></div>
+<div><strong>9</strong><span>rechazos con causa real antes de fusionar</span></div>
+<div><strong>3,7 min</strong><span>mediana de una certificación (18 aprobadas)</span></div>
+<div><strong>99,5 %</strong><span>cobertura global; <code>main</code> protegido</span></div>
+</div>
+<div class="tlp">
+<div class="ev ko"><b>PR #5</b><span>4 rechazos: SQLite en carga, 500 en la API, código inalcanzable, Semgrep → corregidos y certificado</span></div>
+<div class="ev"><b>PR #6</b><span>Cooldown de Dependabot; corrió solo 3 suites por riesgo bajo</span></div>
+<div class="ev"><b>PR #1–#4</b><span>Dependabot: Spring Boot 4.2, JaCoCo, Temurin 25 y 26, con API y carga</span></div>
+<div class="ev"><b>PR #7</b><span>Regla de rama: merge bloqueado hasta el veredicto</span></div>
+<div class="ev"><b>PR #8</b><span>Agentes con skills de la plataforma</span></div>
+</div>
+<p class="s" style="margin-top:10px">Datos de GitHub Actions del repositorio piloto, noviembre de 2026.</p>
+</div>
+</section>
+
+<section class="slide" id="pi2" data-t="Lo que mejoró el piloto">
+<div class="wrap">
+<h2>Cada falla del piloto se convirtió en una mejora para todos los repos</h2>
+<div class="loop">
+<div class="lp"><b>Piloto</b><span>la certificación rechaza</span></div>
+<div class="la"></div>
+<div class="lp k"><b>Causa raíz</b><span>código o plataforma</span></div>
+<div class="la"></div>
+<div class="lp"><b>PR en qa-platform</b><span>con prueba</span></div>
+<div class="la"></div>
+<div class="lp"><b>Todos los repos</b><span>lo reciben en la próxima ejecución</span></div>
+</div>
+<div class="scroll" style="margin-top:14px"><table class="kpi"><thead><tr><th>Dónde</th><th>Qué encontró</th><th>Mejora</th></tr></thead><tbody><tr><td><b>Primera certificación</b></td><td>SQLITE_BUSY en carga → transaction_mode=IMMEDIATE</td><td>Suite BD advierte transacciones diferidas</td></tr><tr><td><b>Schemathesis</b></td><td>500 con multipart en 5 endpoints → 415</td><td>Logs de la app en el job cuando falla</td></tr><tr><td><b>Semgrep</b></td><td>secrets: inherit, Actuator, apt</td><td>Secretos explícitos; bloquea por severidad</td></tr><tr><td><b>Dependabot</b></td><td>Maven Central 429 · grafo inactivo</td><td>Caché Maven/Gradle · omitir con causa</td></tr><tr><td><b>Spring Boot 4.2</b></td><td>se certificó sin API ni carga</td><td>Dependencias e imagen activan API y rendimiento</td></tr></tbody></table></div>
+</div>
+</section>
+
 <section class="slide" id="s12" data-t="Gobernanza">
 <div class="claret"><div class="wrap"><p>Los agentes proponen, los gates deterministas deciden y las personas aprueban.</p><small>Principio rector del modelo</small></div></div>
 <div class="wrap">
@@ -509,7 +625,7 @@ nav select{max-width:260px}
 
 <section class="slide" id="s13" data-t="Hoja de ruta">
 <div class="wrap">
-<h2>Adopción en cuatro fases, empezando con dos repos piloto</h2>
+<h2>Adopción en cuatro fases: las dos primeras ya están hechas</h2>
 <div class="rm" id="rm"></div>
 <div class="g4" style="margin-top:22px" id="rmd"></div>
 <p class="s" style="margin-top:12px">Duraciones propuestas; dependen del número de repos y de la madurez de pruebas actual.</p>
@@ -529,22 +645,22 @@ nav select{max-width:260px}
 
 <section class="slide" id="s15" data-t="Próximos pasos">
 <div class="wrap">
-<h2>Próximos pasos</h2>
+<h2>Dónde estamos y qué sigue</h2>
 <div class="g2">
 <div class="card">
-<h3>Esta semana</h3>
+<h3>Hecho</h3>
 <ul>
-<li>Elegir dos repos piloto: un backend con API y BD, y un front.</li>
-<li>Pedir al admin de Atlassian habilitar token de API en Rovo MCP y crear la cuenta de servicio.</li>
-<li>Instalar GitHub for Atlassian y acordar la convención de claves Jira.</li>
+<li><code>qa-platform</code> con plan, suites, cobertura, certificación, tablero, skills y banco de agentes.</li>
+<li>Piloto Java + SQLite certificado en cada PR, con regla de rama y Dependabot.</li>
+<li>Catálogo de 11 agentes de certificación y 6 generativos con 8 skills.</li>
 </ul>
 </div>
 <div class="card">
-<h3>Primer mes</h3>
+<h3>Pendiente</h3>
 <ul>
-<li>Crear <code>qa-platform</code> con <code>plan</code>, <code>suite</code>, <code>coverage-gate</code> y <code>certify</code>.</li>
-<li>Acordar con los equipos la política de cobertura por rama.</li>
-<li>Diseñar el agente Rovo QA Planner con 10 historias reales y medir la calidad de los casos.</li>
+<li>Configurar tokens y correr el banco de agentes; activar los agentes del piloto con Copilot.</li>
+<li>Conectar Jira y crear el agente Rovo QA Planner con la skill de Gherkin.</li>
+<li>Regla de rama en <code>qa-platform</code>, tag <code>v2</code> y primer repo real en modo medición.</li>
 </ul>
 </div>
 </div>
@@ -558,7 +674,7 @@ nav select{max-width:260px}
 <span class="t">QA agéntico en GitHub</span>
 <select id="idx" aria-label="Ir a diapositiva"></select>
 <button type="button" id="prev" aria-label="Anterior">←</button>
-<span id="cnt">1 / 16</span>
+<span id="cnt">1 / 23</span>
 <button type="button" id="next" aria-label="Siguiente">→</button>
 <button type="button" id="fs">Pantalla completa</button>
 </nav>
@@ -619,10 +735,10 @@ $('mx').innerHTML=mx.map(r=>'<tr><td>'+r[0]+'</td>'+r[1].map(c=>'<td>'+c+'</td>'
 
 const mat=[['Gobernanza de agentes','Alto','Alto'],['Trazabilidad','Alto','Alto'],['API, seguridad y BD','Medio-alto','Alto'],['Calidad real de las pruebas','Bajo','Alto'],['Predicción de riesgo','Bajo','Medio-alto'],['Mantenimiento de E2E','Bajo','Medio-alto'],['Datos y ambientes de prueba','Bajo','Medio'],['Observabilidad y tendencias','Bajo','Alto']];
 $('mat').innerHTML=mat.map(r=>'<tr><td data-l="Capacidad">'+r[0]+'</td><td data-l="v1">'+r[1]+'</td><td data-l="v2"><b>'+r[2]+'</b></td></tr>').join('');
-const ph=[{n:'Fundaciones',a:1,b:4,d:'Repo qa-platform, workflows reutilizables, validador de cobertura, GitHub for Atlassian.'},{n:'Agentes deterministas',a:5,b:8,d:'Seguridad, API, BD y front en los dos repos piloto, con checks requeridos.'},{n:'Agentes generativos',a:9,b:14,d:'Rovo QA Planner, generador de pruebas y revisor de prácticas con gh-aw.',c:1},{n:'Escalar',a:15,b:20,d:'Action Factory en todos los repos, matriz obligatoria, tablero de KPIs.'}];
+const ph=[{n:'Fundaciones',a:1,b:4,h:1,d:'qa-platform con workflows reutilizables, CLI, validador de cobertura y 66 pruebas propias.'},{n:'Agentes deterministas',a:5,b:8,h:1,d:'Piloto qa-piloto-pagos certificado en cada PR, con regla de rama y 8 PR fusionados.'},{n:'Agentes generativos',a:9,b:14,c:1,d:'5 agentes con skills y banco de certificación listos; falta activarlos con Copilot y Rovo.'},{n:'Escalar',a:15,b:20,d:'Primer repo real en medición, tag v2, Action Factory en todos los repos y tablero de KPIs.'}];
 const W=20;
 $('rm').innerHTML=ph.map(p=>'<div class="ph"><div class="trk2"><div class="seg'+(p.c?' c':'')+'" style="left:'+((p.a-1)/W*100)+'%;width:'+((p.b-p.a+1)/W*100)+'%">'+p.n+'</div></div></div>').join('');
-$('rmd').innerHTML=ph.map(p=>'<div class="card"><h3>'+p.n+'</h3><small>Semanas '+p.a+'–'+p.b+(p.b===20?'+':'')+'</small><p class="s" style="color:var(--ink)">'+p.d+'</p></div>').join('');
+$('rmd').innerHTML=ph.map(p=>'<div class="card"><h3>'+p.n+(p.h?'<span class="hecho">✓ hecho</span>':'')+'</h3><small>Semanas '+p.a+'–'+p.b+(p.b===20?'+':'')+'</small><p class="s" style="color:var(--ink)">'+p.d+'</p></div>').join('');
 
 const kpi=[['Cobertura de código nuevo','diff-cover en cada PR','≥ 80 % en 95 % de los PR'],['Trazabilidad','Historias con casos generados y vinculados en Jira','≥ 90 %'],['Tiempo a certificación','PR abierto → check «certificado» (p90)','< 30 min'],['Defectos escapados','Bugs de producción por release, ligados a historia','−40 % en 2 trimestres'],['Seguridad','Hallazgos críticos o altos abiertos más de 7 días','0'],['Aporte de agentes','PRs de agentes aceptados / propuestos','≥ 60 %'],['Costo','Consumo por certificación (gh aw logs)','Presupuesto por repo']];
 $('kpi').innerHTML=kpi.map(r=>'<tr><td data-l="Métrica">'+r[0]+'</td><td data-l="Cómo se mide">'+r[1]+'</td><td data-l="Meta">'+r[2]+'</td></tr>').join('');
