@@ -67,6 +67,7 @@ def collect(org, days=30, max_runs=30, out="data.json", bench_repo="", policy_me
     repos = sorted({r["repo"] for r in runs})
     data["agents"] = agent_metrics.collect(org, repos, days, policy_metrics)
     data["agent_cert"] = agent_metrics.latest_bench(bench_repo)
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=1)
     return data
