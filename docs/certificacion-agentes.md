@@ -114,6 +114,23 @@ un único `@smoke` y resultados concretos. `bench/rovo/ejemplo-aprobado.feature`
    Desde ese momento, un PR que cambie skills, agentes, escenarios o el evaluador no se fusiona sin
    recertificar.
 
+### Tickets en Jira
+
+Si un agente queda rechazado (en un PR o en la ejecución semanal), el banco abre en Jira el ticket
+«Agente sin certificar: <agente>» con los motivos, los criterios fallidos y el enlace a la ejecución.
+No duplica: mientras el ticket siga abierto, cada rechazo nuevo agrega un comentario. Cuando el agente
+vuelve a certificarse, comenta y, si se configura `agents.jira.close_transition`, cierra el ticket.
+
+Para activarlo, en el banco: secretos `JIRA_BASE_URL`, `JIRA_USER_EMAIL` y `JIRA_API_TOKEN`, y en
+`.qa/policy.yml` el proyecto:
+
+```yaml
+agents:
+  jira:
+    project: QA
+    close_transition: Listo
+```
+
 ### Cuándo corre
 
 - **Al cambiar la plataforma**: `agentes-recertificar.yml` (qa-platform) lo pide en cada PR y push a

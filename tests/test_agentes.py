@@ -1,5 +1,6 @@
 """Certificación de agentes: evaluador, banco, métricas y plantillas."""
 import json
+import urllib.parse
 import os
 import subprocess
 
@@ -327,7 +328,8 @@ def test_plantillas_de_agentes_aisladas_en_el_banco_y_con_evals():
 def test_workflow_del_banco_y_recertificacion():
     banco = yaml.safe_load(open(os.path.join(PLATFORM_DIR, "templates", "qa-banco.yml"), encoding="utf-8"))
     steps = " ".join(str(s.get("run", "")) for s in banco["jobs"]["certificar"]["steps"])
-    for cmd in ("qa bench-agents", "qa bench-run", "qa bench-status", "qa bench-verdict", "gh extension install github/gh-aw"):
+    for cmd in ("qa bench-agents", "qa bench-run", "qa bench-status", "qa bench-tickets", "qa bench-verdict",
+                "gh extension install github/gh-aw"):
         assert cmd in steps
     assert "qa-certificar-agentes" in banco[True]["repository_dispatch"]["types"]
     rec = yaml.safe_load(open(os.path.join(PLATFORM_DIR, ".github", "workflows", "agentes-recertificar.yml"), encoding="utf-8"))
@@ -366,3 +368,44 @@ def test_tablero_muestra_agentes(tmp_path):
     data.pop("agent_cert")
     dashboard.render(data, str(tmp_path / "t2.html"))
     assert "<h2>Agentes</h2>" not in (tmp_path / "t2.html").read_text()
+
+
+# ---------- tickets de Jira por agente rechazado ----------
+
+def test_tickets_de_agentes_rechazados(monkeypatch, pol):
+    from qa import jira
+    monkeypatch.setenv("JIRA_BASE_URL", "https://acme.atlassian.net")
+    monkeypatch.setenv("JIRA_USER_EMAIL", "qa@acme.cl")
+    monkeypatch.setenv("JIRA_API_TOKEN", "x")
+    abiertos = {"qa-agente-rechazado-revisor": "QA-7", "qa-agente-rechazado-explicador": "QA-9"}
+    calls = []
+
+    def fake(method, path, body=None):
+        calls.append((method, path, body))
+        if "/search/jql" in path:
+            label = next((lb for lb in abiertos if lb in urllib.parse.unquote(path)), None)
+            return {"issues": [{"key": abiertos[label]}]} if label else {"issues": []}
+        if path.endswith("/transitions") and method == "GET":
+            return {"transitions": [{"id": "31", "name": "Listo"}]}
+        if path == "/rest/api/2/issue":
+            return {"key": "QA-12"}
+        return {}
+    monkeypatch.setattr(jira, "_request", fake)
+    cert = {"ref": "main@abc", "agentes": {
+        "qa-e2e-healer": {"nombre": "Reparador E2E", "veredicto": "rechazado", "motivos": ["aprobó 1 de 2"],
+                          "escenarios": [{"id": "e2e-reparador-comportamiento", "criterios": [
+                              {"id": "pr_creado-1", "ok": False, "bloqueante": True, "detalle": "1 PR del agente"}]}]},
+        "qa-revisor-practicas": {"nombre": "Revisor", "veredicto": "rechazado", "motivos": ["evals 60%"], "escenarios": []},
+        "qa-explicador-fallas": {"nombre": "Explicador", "veredicto": "certificado", "escenarios": []},
+        "qa-brechas-de-pruebas": {"nombre": "Brechas", "veredicto": "certificado", "escenarios": []}}}
+    # Sin proyecto configurado no hace nada.
+    assert jira.sync_agent_tickets(pol, cert) == [] and not calls
+    pol2 = policy.deep_merge(pol, {"agents": {"jira": {"project": "QA", "close_transition": "Listo"}}})
+    acciones = jira.sync_agent_tickets(pol2, cert, "http://run")
+    assert sorted(acciones) == sorted([("qa-e2e-healer", "creado", "QA-12"), ("qa-revisor-practicas", "comentado", "QA-7"),
+                                       ("qa-explicador-fallas", "cerrado", "QA-9"),
+                                       ("qa-brechas-de-pruebas", "sin_cambios", None)])
+    creado = next(b for m, p, b in calls if p == "/rest/api/2/issue")
+    assert creado["fields"]["labels"] == ["qa-agentes", "qa-agente-rechazado-e2e-reparador"]
+    assert "e2e-reparador-comportamiento → pr_creado-1: 1 PR del agente" in creado["fields"]["description"]
+    assert ("POST", "/rest/api/2/issue/QA-9/transitions", {"transition": {"id": "31"}}) in calls

@@ -144,6 +144,9 @@ def build_parser():
     bs.add_argument("--sha", required=True)
     bs.add_argument("--cert", required=True)
     bs.add_argument("--url", default="")
+    bj = sub.add_parser("bench-tickets", help="Tickets Jira por agente rechazado en el banco")
+    bj.add_argument("--cert", required=True)
+    bj.add_argument("--url", default="")
     bl = sub.add_parser("bench-validate", help="Valida la forma de los escenarios del banco")
     bl.add_argument("--escenarios", required=True)
     eg = sub.add_parser("agent-eval-gherkin", help="Evalúa la salida Gherkin del agente Rovo QA Planner")
@@ -214,6 +217,13 @@ def main(argv=None):
     if args.cmd == "bench-run":
         return bench.run(policy, args.escenarios, args.out, args.solo, args.conservar,
                          ref=args.ref, run_url=args.run_url)
+    if args.cmd == "bench-tickets":
+        if not os.path.exists(args.cert):
+            print(f"No existe {args.cert}: sin tickets.")
+            return 0
+        with open(args.cert, encoding="utf-8") as fh:
+            jira.sync_agent_tickets(policy, json.load(fh), args.url)
+        return 0
     if args.cmd == "agent-metrics":
         days = args.days or int(get(policy, "agents.metrics.days", 30))
         repos = [r for r in args.repos.split(",") if r]
