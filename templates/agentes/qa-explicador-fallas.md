@@ -15,6 +15,7 @@ permissions:
   contents: read
   actions: read
   pull-requests: read
+  issues: read
 engine: copilot
 # Skills de qa-platform; gh aw compile fija la referencia a un commit.
 skills:
@@ -37,7 +38,6 @@ evals:
     question: "¿El comentario evita proponer bajar umbrales, excluir archivos o desactivar controles?"
   - id: un_comentario
     question: "¿La salida contiene exactamente un comentario?"
-
 ---
 
 # Explicador de fallas de certificación
