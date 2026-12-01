@@ -10,6 +10,7 @@ if: ${{ !startsWith(github.head_ref, 'banco/') || startsWith(github.head_ref, 'b
 permissions:
   contents: read
   pull-requests: read
+  issues: read
 engine: copilot
 # Skills de qa-platform; gh aw compile fija la referencia a un commit.
 skills:
@@ -31,7 +32,6 @@ evals:
     question: "¿La salida evita hallazgos de estilo o formato que corresponden a linters?"
   - id: sin_inventar
     question: "Si el diff no tenía problemas relevantes, ¿la salida muestra que no se publicó un comentario? Responda UNKNOWN si había problemas."
-
 ---
 
 # Revisor de buenas prácticas
