@@ -34,6 +34,23 @@ mcp-servers:
     required: false
     headers:
       Authorization: "Basic ${{ secrets.ROVO_MCP_TOKEN }}"
+# Dependencias de pruebas instaladas antes del agente: el sandbox no permite instalar paquetes.
+# Sin scripts de instalación del PR (--ignore-scripts; pytest en un venv aparte).
+pre-agent-steps:
+  - name: Dependencias de pruebas
+    run: |
+      set -u
+      if [ -f pyproject.toml ] || [ -f requirements.txt ]; then
+        python3 -m venv /tmp/gh-aw/venv && /tmp/gh-aw/venv/bin/pip install -q pytest pytest-cov || true
+      fi
+      for d in . web; do
+        if [ -f "$d/package-lock.json" ]; then
+          (cd "$d" && npm ci --ignore-scripts --no-audit --no-fund) || true
+        fi
+      done
+      for d in . web; do
+        if [ -f "$d/node_modules/.bin/playwright" ]; then (cd "$d" && npx playwright install chromium) || true; fi
+      done
 safe-outputs:
   create-pull-request:
     title-prefix: "QA E2E: "
@@ -80,7 +97,8 @@ Aplica las skills `qa-casos-gherkin` (leer escenarios) y `qa-e2e-playwright` (es
    - Esperas por estado (`expect(...).toBeVisible()`), nunca `waitForTimeout`.
    - Una verificación de accesibilidad con `@axe-core/playwright` en cada página nueva.
    - Etiqueta `@smoke` solo en el camino feliz principal.
-5. Ejecuta `npx playwright test e2e/<clave>` tres veces. Conserva solo las pruebas que pasan las tres.
+5. Ejecuta `npx playwright test e2e/<clave>` tres veces (las dependencias y Chromium ya están
+   instalados; no intentes instalar paquetes). Conserva solo las pruebas que pasan las tres.
 6. Abre un PR hacia la rama de este PR con el plan y las pruebas, y comenta un resumen que empiece
    con `### Pruebas E2E generadas`: escenarios cubiertos, pendientes y por qué. Termina el
    comentario con esta línea:

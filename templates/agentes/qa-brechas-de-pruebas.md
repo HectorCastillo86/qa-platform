@@ -34,6 +34,20 @@ mcp-servers:
     required: false
     headers:
       Authorization: "Basic ${{ secrets.ROVO_MCP_TOKEN }}"
+# Dependencias de pruebas instaladas antes del agente: el sandbox no permite instalar paquetes.
+# Sin scripts de instalación del PR (--ignore-scripts; pytest en un venv aparte).
+pre-agent-steps:
+  - name: Dependencias de pruebas
+    run: |
+      set -u
+      if [ -f pyproject.toml ] || [ -f requirements.txt ]; then
+        python3 -m venv /tmp/gh-aw/venv && /tmp/gh-aw/venv/bin/pip install -q pytest pytest-cov || true
+      fi
+      for d in . web; do
+        if [ -f "$d/package-lock.json" ]; then
+          (cd "$d" && npm ci --ignore-scripts --no-audit --no-fund) || true
+        fi
+      done
 safe-outputs:
   create-pull-request:
     title-prefix: "QA: "
@@ -73,7 +87,8 @@ Aplica la skill de pruebas del stack de cada archivo (`qa-pruebas-java`, `qa-pru
    - cada línea nueva sin cubrir que tenga lógica (ignora getters, DTO y configuración);
    - cada criterio de aceptación que no tenga una prueba que lo verifique.
    Usa nombres de prueba en el idioma del repo que describan el comportamiento.
-4. Ejecuta las pruebas tres veces con el comando del stack. Descarta cualquier prueba que falle
+4. Ejecuta las pruebas tres veces con el comando del stack (en Python, `/tmp/gh-aw/venv/bin/python -m pytest`;
+   las dependencias ya están instaladas, no intentes instalar paquetes). Descarta cualquier prueba que falle
    o sea inestable. Nunca debilites una aserción para que pase.
 5. Cada prueba nueva debe fallar si se rompe la lógica que cubre: la suite de mutación del PR
    mide exactamente eso. Prefiere aserciones sobre valores concretos y casos límite a verificar
