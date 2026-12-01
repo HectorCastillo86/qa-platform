@@ -9,6 +9,8 @@ name: qa-banco-agentes
 #                    statuses de escritura en este repo y statuses en qa-platform. Los PR creados con
 #                    GITHUB_TOKEN no disparan workflows, por eso hace falta un token propio.
 #   COPILOT_GITHUB_TOKEN  motor de los agentes (licencia de Copilot).
+#   JIRA_BASE_URL, JIRA_USER_EMAIL, JIRA_API_TOKEN  (opcionales) ticket por agente rechazado;
+#                    proyecto en agents.jira.project de .qa/policy.yml.
 on:
   workflow_dispatch:
     inputs:
@@ -91,6 +93,15 @@ jobs:
         if: always() && env.QA_ORIGEN_SHA != ''
         run: >-
           qa bench-status --repo "$QA_ORIGEN_REPO" --sha "$QA_ORIGEN_SHA" --cert banco/certificacion-agentes.json
+          --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - name: Tickets en Jira por agente rechazado
+        if: always()
+        env:
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        run: >-
+          qa bench-tickets --cert banco/certificacion-agentes.json
           --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: Veredicto
         run: qa bench-verdict --cert banco/certificacion-agentes.json

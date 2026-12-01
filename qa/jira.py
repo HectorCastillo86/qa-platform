@@ -98,3 +98,71 @@ def ensure_flaky_ticket(policy, test_id, project, context):
     except (urllib.error.URLError, ValueError, OSError) as exc:
         print(f"::warning::No se pudo registrar la prueba inestable en Jira: {exc}")
         return None
+
+
+def _transition(issue, target):
+    transitions = _request("GET", f"/rest/api/2/issue/{issue}/transitions").get("transitions", [])
+    match = next((t for t in transitions
+                  if t.get("name", "").lower() == target.lower()
+                  or (t.get("to") or {}).get("name", "").lower() == target.lower()), None)
+    if match:
+        _request("POST", f"/rest/api/2/issue/{issue}/transitions", {"transition": {"id": match["id"]}})
+    return bool(match)
+
+
+def sync_agent_tickets(policy, cert, run_url=""):
+    """Un ticket por agente rechazado en el banco (sin duplicados); se comenta y cierra al recertificarse.
+
+    Devuelve [(agente, acción, clave)] con acción en creado, comentado, cerrado o sin_cambios."""
+    project = get(policy, "agents.jira.project", "")
+    if not configured() or not project:
+        print("::notice::Tickets de agentes: Jira o agents.jira.project no configurados; se omiten.")
+        return []
+    from .agent_eval import AGENTES
+    acciones = []
+    ref = cert.get("ref") or "–"
+    for name, a in (cert.get("agentes") or {}).items():
+        corto = AGENTES.get(name, {}).get("corto", name)
+        label = f"qa-agente-rechazado-{corto}"
+        jql = f'project = "{project}" AND labels = "{label}" AND statusCategory != Done'
+        try:
+            found = _request("GET", "/rest/api/3/search/jql?maxResults=1&fields=key&jql=" + urllib.parse.quote(jql))
+            key = found["issues"][0]["key"] if found.get("issues") else None
+            if a.get("veredicto") == "certificado":
+                if not key:
+                    acciones.append((name, "sin_cambios", None))
+                    continue
+                _request("POST", f"/rest/api/2/issue/{urllib.parse.quote(key)}/comment",
+                         {"body": f"El agente volvió a certificarse en el banco (qa-platform {ref}).\n{run_url}"})
+                target = get(policy, "agents.jira.close_transition", "")
+                closed = bool(target) and _transition(urllib.parse.quote(key), target)
+                acciones.append((name, "cerrado" if closed else "comentado", key))
+                continue
+            fallidos = []
+            for esc in a.get("escenarios", []):
+                for c in esc.get("criterios", []):
+                    if not c.get("ok") and c.get("bloqueante", True):
+                        fallidos.append(f"- {esc['id']} → {c['id']}: {c.get('detalle', '')}")
+            detalle = (f"Versión de qa-platform: {ref}\nEjecución del banco: {run_url}\n"
+                       f"Motor: {a.get('motor', '–')} · modelo: {a.get('modelo', '–')}\n\n"
+                       f"Motivos: {'; '.join(a.get('motivos', [])) or '–'}\n\nCriterios fallidos:\n"
+                       + ("\n".join(fallidos[:20]) or "–"))
+            if key:
+                _request("POST", f"/rest/api/2/issue/{urllib.parse.quote(key)}/comment",
+                         {"body": "El agente sigue sin certificarse.\n\n" + detalle})
+                acciones.append((name, "comentado", key))
+                continue
+            created = _request("POST", "/rest/api/2/issue", {"fields": {
+                "project": {"key": project},
+                "summary": f"Agente sin certificar: {a.get('nombre', name)}"[:250],
+                "issuetype": {"name": get(policy, "agents.jira.issue_type", "Bug")},
+                "labels": ["qa-agentes", label],
+                "description": ("El agente no aprobó el banco de certificación. Mientras siga así, revise sus PR y "
+                                "comentarios con más cuidado o desactívelo en los repos.\n\n" + detalle),
+            }})
+            acciones.append((name, "creado", created.get("key")))
+        except (urllib.error.URLError, ValueError, OSError, KeyError) as exc:
+            print(f"::warning::No se pudo sincronizar el ticket del agente {name} en Jira: {exc}")
+    for name, accion, key in acciones:
+        print(f"{name}: {accion}" + (f" ({key})" if key else ""))
+    return acciones

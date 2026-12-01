@@ -193,6 +193,10 @@ agents:
   bench:
     repo: ""                      # ORG/qa-agentes-banco; el tablero lee de ahí la última certificación
     timeout_minutes: 60           # espera máxima a que los agentes terminen todos los escenarios
+  jira:
+    project: ""                   # proyecto donde abrir «Agente sin certificar: …» (vacío = sin tickets)
+    issue_type: Bug
+    close_transition: ""          # p. ej. «Listo»: se aplica cuando el agente vuelve a certificarse
   metrics:
     days: 30
     acceptance_min: 0.6           # PR de agente fusionados / PR de agente cerrados (alerta en el tablero)
