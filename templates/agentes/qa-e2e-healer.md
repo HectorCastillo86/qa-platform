@@ -26,6 +26,10 @@ network:
 tools:
   github:
     toolsets: [default, actions]
+    # El agente sigue filtrado por integridad (repos públicos: approved). Solo se desactiva el proxy
+    # para los gh de pre-agent-steps, que descargan la evidencia como datos; con él quedaban colgados.
+    min-integrity: approved
+    integrity-proxy: false
   # La app corre en localhost dentro del runner; la red externa la limita «network».
   playwright:
     browsers: [chromium]

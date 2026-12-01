@@ -25,6 +25,10 @@ network:
 tools:
   github:
     toolsets: [default, actions]
+    # El agente sigue filtrado por integridad (repos públicos: approved). Solo se desactiva el proxy
+    # para los gh de pre-agent-steps, que descargan la evidencia como datos; con él quedaban colgados.
+    min-integrity: approved
+    integrity-proxy: false
 # Evidencia de la ejecución rechazada, descargada fuera del sandbox como datos (no se ejecuta):
 # la política de integridad de gh-aw no deja al agente leer logs ni artefactos de PRs.
 pre-agent-steps:
