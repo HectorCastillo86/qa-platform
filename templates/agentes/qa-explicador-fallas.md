@@ -25,6 +25,21 @@ network:
 tools:
   github:
     toolsets: [default, actions]
+# Evidencia de la ejecución rechazada, descargada fuera del sandbox como datos (no se ejecuta):
+# la política de integridad de gh-aw no deja al agente leer logs ni artefactos de PRs.
+pre-agent-steps:
+  - name: Evidencia de la certificación
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    run: |
+      set -u
+      dir=/tmp/gh-aw/evidencia
+      mkdir -p "$dir"
+      gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n qa-evidencia -D "$dir/qa-evidencia" \
+        || echo "La ejecución no dejó el artefacto qa-evidencia." > "$dir/sin-artefacto.txt"
+      gh run view "$RUN_ID" -R "$GITHUB_REPOSITORY" --json jobs > "$dir/jobs.json" || true
+      gh run view "$RUN_ID" -R "$GITHUB_REPOSITORY" --log-failed 2>/dev/null | tail -n 800 > "$dir/log-fallido.txt" || true
 safe-outputs:
   add-comment:
     target: "*"
@@ -45,10 +60,12 @@ evals:
 La ejecución `${{ github.event.workflow_run.id }}` de `qa-certificacion` terminó rechazada.
 Aplica la skill `qa-diagnostico-certificacion` y su catálogo de fallas conocidas.
 
-1. Descarga el artefacto `qa-evidencia` y lee `certificado.json`: lista las suites y los
-   controles bloqueantes que fallaron.
-2. Para cada control fallido, lee el log del job correspondiente y encuentra la causa raíz
-   (no el último error en cascada).
+1. La evidencia ya está descargada en `/tmp/gh-aw/evidencia/`: lee
+   `qa-evidencia/**/certificado.json` (suites y controles bloqueantes que fallaron), `jobs.json`
+   (estado de cada job) y `log-fallido.txt` (las últimas líneas de los jobs fallidos).
+   No intentes descargar artefactos ni logs por tu cuenta.
+2. Para cada control fallido, busca en `log-fallido.txt` la causa raíz (no el último error en
+   cascada). Si falta un archivo, dilo y trabaja con lo que haya.
 3. Identifica el PR asociado a la ejecución y publica un único comentario que empiece con
    `### Diagnóstico de la certificación` y tenga:
    - qué falló, en una línea por control;

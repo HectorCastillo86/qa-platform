@@ -38,6 +38,9 @@ safe-outputs:
   create-pull-request:
     title-prefix: "QA: "
     labels: [qa-agente]
+    # El PR hijo apunta a la rama del PR revisado: gh-aw exige declarar las bases permitidas.
+    allowed-base-branches: ["feature/**", "fix/**", "bugfix/**", "hotfix/**", "release/**", "develop", "main",
+                            "qa/**", "copilot/**", "agent/**", "dependabot/**", "banco/**"]
   add-comment:
 # Evals de gh-aw: un juez responde SÍ/NO sobre la salida del agente; el banco y la plataforma las miden.
 evals:

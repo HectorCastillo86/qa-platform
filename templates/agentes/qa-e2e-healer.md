@@ -31,10 +31,31 @@ tools:
     browsers: [chromium]
   edit:
   bash: true
+# Evidencia de la ejecución rechazada, descargada fuera del sandbox como datos (no se ejecuta):
+# la política de integridad de gh-aw no deja al agente leer logs ni artefactos de PRs.
+pre-agent-steps:
+  - name: Evidencia de la certificación
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    run: |
+      set -u
+      dir=/tmp/gh-aw/evidencia
+      mkdir -p "$dir"
+      gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n qa-evidencia -D "$dir/qa-evidencia" \
+        || echo "La ejecución no dejó el artefacto qa-evidencia." > "$dir/sin-artefacto.txt"
+      gh run view "$RUN_ID" -R "$GITHUB_REPOSITORY" --json jobs > "$dir/jobs.json" || true
+      gh run view "$RUN_ID" -R "$GITHUB_REPOSITORY" --log-failed 2>/dev/null | tail -n 800 > "$dir/log-fallido.txt" || true
+      # Código del PR solo como datos (fetch, sin checkout ni ejecución fuera del sandbox).
+      git fetch --no-tags --depth=50 origin "$HEAD_SHA" || true
 safe-outputs:
   create-pull-request:
     title-prefix: "QA reparación E2E: "
     labels: [qa-agente]
+    # El PR hijo apunta a la rama del PR revisado: gh-aw exige declarar las bases permitidas.
+    allowed-base-branches: ["feature/**", "fix/**", "bugfix/**", "hotfix/**", "release/**", "develop", "main",
+                            "qa/**", "copilot/**", "agent/**", "dependabot/**", "banco/**"]
   add-comment:
     target: "*"
 # Evals de gh-aw: un juez responde SÍ/NO sobre la salida del agente; el banco y la plataforma las miden.
@@ -53,9 +74,12 @@ evals:
 
 Aplica la skill `qa-e2e-playwright`, sección «Reparar una prueba rota».
 
-1. Descarga el artefacto `qa-evidencia` de la ejecución `${{ github.event.workflow_run.id }}` y revisa
-   `certificado.json`. Continúa solo si falló la suite `front` en «E2E y accesibilidad».
-2. Haz checkout de la rama del PR, levanta la aplicación y reproduce las pruebas fallidas.
+1. La evidencia de la ejecución `${{ github.event.workflow_run.id }}` ya está en `/tmp/gh-aw/evidencia/`
+   (`qa-evidencia/**/certificado.json`, `jobs.json`, `log-fallido.txt`); no la descargues por tu cuenta.
+   Continúa solo si falló la suite `front` en «E2E y accesibilidad».
+2. El commit del PR ya está descargado: `git checkout ${{ github.event.workflow_run.head_sha }}`.
+   Identifica la rama del PR con la herramienta de GitHub, levanta la aplicación y reproduce las
+   pruebas fallidas.
 3. Clasifica cada falla:
    - **Localizador o espera** (el elemento cambió de texto, rol o posición; carga más lenta):
      repárala usando la herramienta de navegador para encontrar el localizador correcto.
@@ -64,7 +88,8 @@ Aplica la skill `qa-e2e-playwright`, sección «Reparar una prueba rota».
 4. Reglas que no puedes romper (el guardián de pruebas bloquea el PR si lo haces):
    - No eliminas, comentas ni relajas aserciones (`expect`), ni cambias valores esperados.
    - No agregas `test.skip`, `test.fixme` ni reintentos.
-5. Ejecuta las pruebas reparadas tres veces. Abre un PR hacia la rama del PR solo con las que pasan.
+5. Ejecuta las pruebas reparadas tres veces. Abre un PR solo con las que pasan, con la rama del PR
+   como base (`base` del pull request).
 6. Comenta en el PR, empezando con `### Reparación E2E`: qué reparaste, qué fallas parecen defectos
    reales y la evidencia (captura o log). Si todas las fallas son de comportamiento, no abras un PR.
    Termina el comentario con esta línea:
