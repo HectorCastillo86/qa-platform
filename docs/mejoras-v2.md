@@ -111,7 +111,11 @@ tasa de certificación de PR, tiempo mediano, cobertura de código nuevo, mutaci
 porcentaje de PR de riesgo alto, tendencia semanal, controles que más rechazan y detalle por repositorio.
 
 Usa la misma GitHub App de Action Factory (`QA_APP_ID`, `QA_APP_PRIVATE_KEY`) con permiso **Actions: read**
-en los repos. Pages privado requiere GitHub Enterprise Cloud; si no, el tablero queda como artefacto `tablero`.
+en los repos o, sin App, el secreto `QA_TABLERO_TOKEN` (token fine-grained con **Actions: read**, **Contents: read**,
+**Issues: read** y **Pull requests: read** en todos los repos). Sin ninguno de los dos, el workflow termina sin
+generar el tablero (aviso, no error). Sirve para organizaciones y cuentas personales. Active Pages con origen
+**GitHub Actions** (Settings → Pages). Pages privado requiere GitHub Enterprise Cloud; si no, el tablero queda
+como artefacto `tablero`.
 
 Previsualizar con datos de ejemplo:
 

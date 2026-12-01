@@ -28,12 +28,21 @@ def _parse_time(value):
     return dt.datetime.fromisoformat(value.replace("Z", "+00:00")) if value else None
 
 
+def list_repos(owner):
+    """Repos no archivados del dueño: organización o, si no lo es, cuenta personal."""
+    jq = ".[] | select(.archived | not) | .full_name"
+    for path in (f"/orgs/{owner}/repos?per_page=100", f"/users/{owner}/repos?per_page=100&type=owner"):
+        listing = _gh(["api", "--paginate", path, "--jq", jq])
+        if listing:
+            return [r for r in listing.splitlines() if r]
+    return []
+
+
 def collect(org, days=30, max_runs=30, out="data.json", bench_repo="", policy_metrics=None):
     since = (dt.date.today() - dt.timedelta(days=days)).isoformat()
-    listing = _gh(["api", "--paginate", f"/orgs/{org}/repos?per_page=100",
-                   "--jq", ".[] | select(.archived | not) | .full_name"]) or ""
+    listing = list_repos(org)
     runs = []
-    for repo in [r for r in listing.splitlines() if r]:
+    for repo in listing:
         raw = _gh(["api", f"repos/{repo}/actions/workflows/{WORKFLOW_FILE}/runs?per_page={max_runs}&created=>={since}",
                    "--jq", ".workflow_runs[] | select(.status == \"completed\") | "
                            "{id, event, head_branch, conclusion, run_started_at, updated_at, html_url}"])
