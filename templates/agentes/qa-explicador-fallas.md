@@ -6,6 +6,9 @@ on:
   workflow_run:
     workflows: ["qa-certificacion"]
     types: [completed]
+    # gh-aw exige ramas acotadas en workflow_run (CTR-021): ajuste la lista a las ramas de PR del repo.
+    branches: ["feature/**", "fix/**", "bugfix/**", "hotfix/**", "release/**", "develop", "main",
+               "qa/**", "copilot/**", "agent/**", "dependabot/**", "banco/**"]
 # El banco de certificación de agentes abre PRs en ramas banco/<agente>/…: aquí solo actúa este agente.
 if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'pull_request' && (!startsWith(github.event.workflow_run.head_branch, 'banco/') || startsWith(github.event.workflow_run.head_branch, 'banco/explicador/')) }}
 permissions:
