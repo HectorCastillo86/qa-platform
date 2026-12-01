@@ -460,3 +460,27 @@ def test_agentes_con_workflow_run_tienen_ramas_acotadas():
         assert "branches-ignore" not in on["workflow_run"], name
         revisados += 1
     assert revisados == 2
+
+
+def test_install_agents_rehace_el_commit_si_main_avanzo(tmp_path):
+    def git(*args, cwd):
+        return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+    remoto, a, b = tmp_path / "remoto.git", tmp_path / "a", tmp_path / "b"
+    git("init", "-q", "--bare", "-b", "main", str(remoto), cwd=tmp_path)
+    for clon in (a, b):
+        git("clone", "-q", str(remoto), str(clon), cwd=tmp_path)
+        git("config", "user.email", "qa@example.com", cwd=clon)
+        git("config", "user.name", "qa", cwd=clon)
+    (a / "README.md").write_text("banco\n")
+    git("add", ".", cwd=a)
+    git("commit", "-q", "-m", "base", cwd=a)
+    git("push", "-q", "origin", "HEAD:main", cwd=a)
+    git("pull", "-q", "origin", "main", cwd=b)
+    # Otra ejecución hace avanzar main mientras «b» sigue en el commit anterior.
+    (a / "otro.txt").write_text("x\n")
+    git("add", ".", cwd=a)
+    git("commit", "-q", "-m", "otra ejecución", cwd=a)
+    git("push", "-q", "origin", "HEAD:main", cwd=a)
+    assert bench.install_agents("acme", "abc123", str(b), compile_cmd="", push=True) == 0
+    log = git("log", "--format=%s", "origin/main", cwd=b).splitlines()
+    assert log[:2] == ["Agentes de qa-platform@abc123 para certificar", "otra ejecución"]

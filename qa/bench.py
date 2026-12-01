@@ -348,9 +348,21 @@ def install_agents(org, ref, cwd=".", compile_cmd="gh aw compile", push=True):
     if not _git(["status", "--porcelain", ".github/workflows"], cwd).strip():
         print("Los agentes del banco ya están en esa versión.")
         return 0
-    _git(["commit", "-q", "-m", f"Agentes de qa-platform@{ref[:12]} para certificar"], cwd)
+    message = f"Agentes de qa-platform@{ref[:12]} para certificar"
+    _git(["commit", "-q", "-m", message], cwd)
     if push:
-        _git(["push", "-q", "origin", "HEAD:main"], cwd)
+        try:
+            _git(["push", "-q", "origin", "HEAD:main"], cwd)
+        except RuntimeError:
+            # main avanzó (otra ejecución instaló sus agentes, o es un re-run sobre un commit viejo):
+            # se rehace el commit sobre el main actual con los agentes de esta versión.
+            _git(["fetch", "-q", "origin", "main"], cwd)
+            _git(["reset", "-q", "--soft", "origin/main"], cwd)
+            if not _git(["status", "--porcelain", ".github/workflows"], cwd).strip():
+                print("Los agentes del banco ya están en esa versión.")
+                return 0
+            _git(["commit", "-q", "-m", message], cwd)
+            _git(["push", "-q", "origin", "HEAD:main"], cwd)
     return 0
 
 
