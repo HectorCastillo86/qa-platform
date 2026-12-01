@@ -429,3 +429,19 @@ def test_tablero_crea_la_carpeta_de_salida(monkeypatch, tmp_path):
     out = tmp_path / "site" / "data.json"
     dashboard.collect("acme", out=str(out))
     assert json.loads(out.read_text(encoding="utf-8"))["runs"] == []
+
+
+def test_agentes_con_workflow_run_tienen_ramas_acotadas():
+    # gh aw compile rechaza workflow_run sin una lista positiva de ramas (CTR-021).
+    base = os.path.join(str(PLATFORM_DIR), "templates", "agentes")
+    revisados = 0
+    for name in sorted(os.listdir(base)):
+        front = yaml.safe_load(open(os.path.join(base, name), encoding="utf-8").read().split("---")[1])
+        on = front.get("on", front.get(True))
+        if "workflow_run" not in on:
+            continue
+        ramas = on["workflow_run"].get("branches") or []
+        assert ramas and all(r.strip("*?/+") for r in ramas), name
+        assert "branches-ignore" not in on["workflow_run"], name
+        revisados += 1
+    assert revisados == 2

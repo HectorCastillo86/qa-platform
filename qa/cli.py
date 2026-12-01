@@ -175,7 +175,7 @@ def main(argv=None):
     if args.cmd == "bench-init":
         return bench.init(args.dir, args.org, args.ref, args.force)
     if args.cmd == "bench-agents":
-        return bench.install_agents(args.org, args.ref, ".", "" if args.no_compile else "gh aw compile", not args.no_push)
+        return bench.install_agents(args.org, args.ref, ".", "" if args.no_compile else "gh aw compile --approve", not args.no_push)
     if args.cmd == "bench-verdict":
         return bench.verdict(args.cert)
     if args.cmd == "bench-status":

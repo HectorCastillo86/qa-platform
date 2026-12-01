@@ -101,7 +101,7 @@ un único `@smoke` y resultados concretos. `bench/rovo/ejemplo-aprobado.feature`
    ```bash
    git clone https://github.com/ORG/qa-agentes-banco && cd qa-agentes-banco
    PYTHONPATH=../qa-platform python -m qa bench-init --dir . --org ORG --ref main
-   gh aw compile && git add -A && git commit -m "Banco de certificación de agentes" && git push
+   gh aw compile --approve && git add -A && git commit -m "Banco de certificación de agentes" && git push
    ```
 
 2. En el banco, configure los secretos:
