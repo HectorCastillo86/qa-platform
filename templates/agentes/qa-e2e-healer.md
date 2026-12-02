@@ -54,6 +54,8 @@ pre-agent-steps:
         || echo "La ejecución no dejó el artefacto qa-evidencia." > "$dir/sin-artefacto.txt"
       gh run view "$RUN_ID" -R "$GITHUB_REPOSITORY" --json jobs > "$dir/jobs.json" || true
       gh run view "$RUN_ID" -R "$GITHUB_REPOSITORY" --log-failed 2>/dev/null | tail -n 800 > "$dir/log-fallido.txt" || true
+      # Código del PR solo como datos (fetch, sin checkout ni ejecución fuera del sandbox).
+      git fetch --no-tags --depth=50 origin "$HEAD_SHA" || true
   - name: Dependencias de pruebas
     run: |
       set -u
@@ -67,8 +69,6 @@ pre-agent-steps:
           (cd "$d" && PLAYWRIGHT_BROWSERS_PATH=/tmp/gh-aw/ms-playwright npx playwright install chromium --only-shell) || true
         fi
       done
-      # Código del PR solo como datos (fetch, sin checkout ni ejecución fuera del sandbox).
-      git fetch --no-tags --depth=50 origin "$HEAD_SHA" || true
 safe-outputs:
   create-pull-request:
     title-prefix: "QA reparación E2E: "

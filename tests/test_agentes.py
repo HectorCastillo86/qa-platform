@@ -1,5 +1,6 @@
 """Certificación de agentes: evaluador, banco, métricas y plantillas."""
 import json
+import re
 import urllib.parse
 import os
 import subprocess
@@ -486,3 +487,14 @@ def test_install_agents_rehace_el_commit_si_main_avanzo(tmp_path):
     assert bench.install_agents("acme", "abc123", str(b), compile_cmd="", push=True) == 0
     log = git("log", "--format=%s", "origin/main", cwd=b).splitlines()
     assert log[:2] == ["Agentes de qa-platform@abc123 para certificar", "otra ejecución"]
+
+
+def test_pre_agent_steps_declaran_sus_variables():
+    # Con set -u, una variable sin declarar en el env del paso aborta al agente antes de empezar.
+    base = os.path.join(str(PLATFORM_DIR), "templates", "agentes")
+    for name in sorted(os.listdir(base)):
+        front = yaml.safe_load(open(os.path.join(base, name), encoding="utf-8").read().split("---")[1])
+        for step in front.get("pre-agent-steps") or []:
+            usadas = set(re.findall(r"\$\{?([A-Z][A-Z0-9_]*)", step.get("run", "")))
+            libres = {v for v in usadas if not v.startswith(("GITHUB_", "RUNNER_")) and v not in ("HOME", "PATH")}
+            assert libres <= set(step.get("env") or {}), (name, step["name"], libres - set(step.get("env") or {}))
