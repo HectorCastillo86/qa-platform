@@ -50,10 +50,10 @@ pre-agent-steps:
         if [ -f "$d/package-lock.json" ]; then
           (cd "$d" && npm ci --ignore-scripts --no-audit --no-fund) || true
         fi
-        # @playwright/test usa su propia versión de Chromium, distinta de la que provee
+        # @playwright/test usa su propia versión de Chromium (en /tmp/gh-aw, visible dentro del sandbox), distinta de la que provee
         # tools.playwright para el navegador del agente (gh aw compile lo advierte, es intencional).
         if [ -x "$d/node_modules/.bin/playwright" ]; then
-          (cd "$d" && npx playwright install chromium --only-shell) || true
+          (cd "$d" && PLAYWRIGHT_BROWSERS_PATH=/tmp/gh-aw/ms-playwright npx playwright install chromium --only-shell) || true
         fi
       done
 safe-outputs:
@@ -102,7 +102,7 @@ Aplica las skills `qa-casos-gherkin` (leer escenarios) y `qa-e2e-playwright` (es
    - Esperas por estado (`expect(...).toBeVisible()`), nunca `waitForTimeout`.
    - Una verificación de accesibilidad con `@axe-core/playwright` en cada página nueva.
    - Etiqueta `@smoke` solo en el camino feliz principal.
-5. Ejecuta `npx playwright test e2e/<clave>` tres veces (las dependencias y Chromium ya están
+5. Ejecuta `PLAYWRIGHT_BROWSERS_PATH=/tmp/gh-aw/ms-playwright npx playwright test e2e/<clave>` tres veces (las dependencias y Chromium ya están
    instalados; no intentes instalar paquetes). Conserva solo las pruebas que pasan las tres.
 6. Abre un PR hacia la rama de este PR con el plan y las pruebas, y comenta un resumen que empiece
    con `### Pruebas E2E generadas`: escenarios cubiertos, pendientes y por qué. Termina el

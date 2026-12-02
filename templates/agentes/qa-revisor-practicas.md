@@ -52,6 +52,8 @@ Evalúa:
 
 Publica un único comentario que empiece con `### Revisión de buenas prácticas` y tenga una tabla
 `Severidad | Archivo:línea | Hallazgo | Sugerencia` (máximo 10 filas).
+La línea es la del archivo en la rama del PR, no la posición dentro del diff: abre el archivo y
+verifica que esa línea contenga el código del hallazgo antes de escribirla.
 Usa severidad Alta solo cuando hay riesgo real de falla o de seguridad. No repitas lo que
 ya reportan Sonar, Semgrep o los linters. Si no hay hallazgos relevantes, no comentes.
 Termina el comentario con esta línea:
