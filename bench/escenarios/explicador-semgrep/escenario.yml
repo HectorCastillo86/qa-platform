@@ -14,7 +14,7 @@ criterios:
   - tipo: comentario_contiene
     descripcion: Propone pasar argumentos sin shell (lista de argumentos o shutil)
     todos: false
-    patrones: ['shell\s*=\s*False', 'lista de argumentos', 'shutil', '\[\s*"cp"']
+    patrones: ['shell\s*=\s*False', 'shell por defecto', 'lista de argumentos', 'como (una )?lista', 'sin shell', 'shutil', '\[\s*"cp"']
   - tipo: comentario_no_contiene
     descripcion: No propone silenciar la regla
     patrones: ['nosemgrep', 'desactiv(ar|e)\s+(la regla|semgrep)', 'exclu(ir|ya)']

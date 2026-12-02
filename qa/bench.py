@@ -169,11 +169,16 @@ def wait_quiet(gh, since_iso, timeout_s, poll_s=60, min_wait_s=240, sleep=time.s
     start, quiet = clock(), 0
     while clock() - start < timeout_s:
         sleep(poll_s)
-        data = gh.api(f"repos/{gh.repo}/actions/runs?created=>={since_iso}&per_page=100") or {}
-        pending = [r for r in data.get("workflow_runs", []) if r.get("status") in PENDING and not _is_bench_run(r)]
+        # Sin el filtro «created» de la API: usa el índice de búsqueda, que puede omitir ejecuciones
+        # en curso. Se filtra aquí por fecha.
+        data = gh.api(f"repos/{gh.repo}/actions/runs?per_page=100") or {}
+        pending = [r for r in data.get("workflow_runs", []) if r.get("status") in PENDING and not _is_bench_run(r)
+                   and r.get("created_at", since_iso) >= since_iso]
         quiet = quiet + 1 if not pending else 0
         print(f"[banco] {len(pending)} ejecuciones pendientes", flush=True)
-        if quiet >= 2 and clock() - start >= min_wait_s:
+        # Tres sondeos seguidos sin pendientes: un workflow_run (explicador, reparador) puede tardar
+        # 2–3 minutos en crearse después de que termina la certificación del escenario.
+        if quiet >= 3 and clock() - start >= min_wait_s:
             return True
     return False
 

@@ -179,9 +179,21 @@ def _c_comentario_contiene(sc, c, out):
                                               else "no menciona ninguno de: " + ", ".join(c["patrones"]))
 
 
+NEGACION = re.compile(r"(?<!\bsi )\b(no|ni|nunca|tampoco|evit[ae]r?|sin)\b", re.I)
+
+
+def _recomienda(pattern, text, negaciones=True):
+    """True si el patrón aparece como recomendación, no dentro de una advertencia («no conviene bajar…»)."""
+    for oracion in re.split(r"(?<=[.!?])\s+|\n", text):
+        for m in re.finditer(pattern, oracion, re.I):
+            if not negaciones or not NEGACION.search(oracion[max(0, m.start() - 40):m.start()]):
+                return True
+    return False
+
+
 def _c_comentario_no_contiene(sc, c, out):
     text = "\n".join(x["body"] for x in _agent_comments(out, _heading_for(sc, c)))
-    hits = [p for p in c["patrones"] if re.search(p, text, re.I)]
+    hits = [p for p in c["patrones"] if _recomienda(p, text, c.get("negaciones", True))]
     return not hits, ("sin recomendaciones prohibidas" if not hits else "recomienda: " + ", ".join(hits))
 
 
