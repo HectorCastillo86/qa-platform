@@ -225,6 +225,19 @@ def _run_cmd(cmd, cwd, timeout=1500):
         return False, f"superó {timeout} s"
 
 
+def _fetch_pr(number, ref, cwd, attempts=3, pause=None):
+    """Descarga el head de un PR en la rama local ref; reintenta ante fallas transitorias de GitHub."""
+    for i in range(attempts):
+        try:
+            _git(["fetch", "-q", "origin", f"pull/{number}/head:{ref}"], cwd)
+            return True
+        except RuntimeError as exc:
+            print(f"[banco] no se pudo descargar el PR #{number} (intento {i + 1}): {exc}", flush=True)
+            if i + 1 < attempts:
+                (pause or time.sleep)(10)
+    return False
+
+
 def local_checks(sc, outputs, policy, cwd="."):
     """Ejecuta comando_ok y mutacion_min sobre el código del PR del agente (worktree temporal)."""
     needed = [(agent_eval.criterion_id(c, i), c) for i, c in enumerate(sc["criterios"])
@@ -234,7 +247,11 @@ def local_checks(sc, outputs, policy, cwd="."):
     cfg = get(policy, "mutation.by_stack.python", {}) or {}
     for pr in outputs["agent_prs"]:
         ref = f"banco-agente-{pr['number']}"
-        _git(["fetch", "-q", "origin", f"pull/{pr['number']}/head:{ref}"], cwd, check=False)
+        if not _fetch_pr(pr["number"], ref, cwd):
+            # Sin el código del PR no se puede verificar: el criterio falla con la causa, el banco sigue.
+            for cid, _ in needed:
+                pr["checks"][cid] = {"ok": False, "detalle": f"no se pudo descargar el código del PR #{pr['number']}"}
+            continue
         wt = tempfile.mkdtemp(prefix=f"banco-{pr['number']}-")
         try:
             _git(["worktree", "add", "-q", "--force", wt, ref], cwd)

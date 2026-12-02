@@ -518,3 +518,13 @@ def test_comentario_no_contiene_acepta_advertencias():
     assert not agent_eval._recomienda(pat, "No hay que bajar el umbral.")
     assert agent_eval._recomienda(pat, "Agrega pruebas. Si no alcanza, baje el umbral a 80 %.")
     assert agent_eval._recomienda(pat, "No es infraestructura.\nSolución: bajar el umbral de main.")
+
+
+def test_local_checks_sin_codigo_del_pr_no_cae(tmp_path, monkeypatch):
+    # Si GitHub no entrega pull/N/head, el criterio falla con la causa y el banco termina.
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.setattr(bench.time, "sleep", lambda s: None)
+    sc = {"criterios": [{"tipo": "comando_ok", "id": "pruebas", "comando": "true"}]}
+    out = {"agent_prs": [{"number": 7, "checks": {}}]}
+    bench.local_checks(sc, out, {}, str(tmp_path))
+    assert out["agent_prs"][0]["checks"]["pruebas"] == {"ok": False, "detalle": "no se pudo descargar el código del PR #7"}
