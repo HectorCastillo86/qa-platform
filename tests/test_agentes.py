@@ -227,9 +227,11 @@ def test_bench_run_con_github_simulado(banco, tmp_path, pol, monkeypatch):
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     gh = FakeGH({"PAY-215": [{"user": {"login": "github-actions[bot]"}, "body": REVISION}]})
     out = tmp_path / "out"
+    pausas = []
     rc = bench.run(pol, ESCENARIOS, str(out), "revisor", gh=gh, cwd=str(banco), stamp="s1",
-                   wait=lambda *a, **k: True, ref="main@abc", run_url="http://run")
+                   wait=lambda *a, **k: True, ref="main@abc", run_url="http://run", pause=pausas.append)
     assert rc == 0
+    assert pausas == [45]  # los 2 escenarios del revisor se abren escalonados
     cert = json.loads((out / "certificacion-agentes.json").read_text())
     rev = cert["agentes"]["qa-revisor-practicas"]
     assert rev["veredicto"] == "certificado" and (rev["aprobados"], rev["total"]) == (2, 2)

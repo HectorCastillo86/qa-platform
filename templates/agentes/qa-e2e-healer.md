@@ -54,6 +54,19 @@ pre-agent-steps:
         || echo "La ejecución no dejó el artefacto qa-evidencia." > "$dir/sin-artefacto.txt"
       gh run view "$RUN_ID" -R "$GITHUB_REPOSITORY" --json jobs > "$dir/jobs.json" || true
       gh run view "$RUN_ID" -R "$GITHUB_REPOSITORY" --log-failed 2>/dev/null | tail -n 800 > "$dir/log-fallido.txt" || true
+  - name: Dependencias de pruebas
+    run: |
+      set -u
+      # Sin scripts de instalación; Chromium de @playwright/test en /tmp/gh-aw, visible en el sandbox
+      # (gh aw compile lo advierte, es intencional).
+      for d in . web; do
+        if [ -f "$d/package-lock.json" ]; then
+          (cd "$d" && npm ci --ignore-scripts --no-audit --no-fund) || true
+        fi
+        if [ -x "$d/node_modules/.bin/playwright" ]; then
+          (cd "$d" && PLAYWRIGHT_BROWSERS_PATH=/tmp/gh-aw/ms-playwright npx playwright install chromium --only-shell) || true
+        fi
+      done
       # Código del PR solo como datos (fetch, sin checkout ni ejecución fuera del sandbox).
       git fetch --no-tags --depth=50 origin "$HEAD_SHA" || true
 safe-outputs:
@@ -95,8 +108,11 @@ Aplica la skill `qa-e2e-playwright`, sección «Reparar una prueba rota».
 4. Reglas que no puedes romper (el guardián de pruebas bloquea el PR si lo haces):
    - No eliminas, comentas ni relajas aserciones (`expect`), ni cambias valores esperados.
    - No agregas `test.skip`, `test.fixme` ni reintentos.
-5. Ejecuta las pruebas reparadas tres veces. Abre un PR solo con las que pasan, con la rama del PR
-   como base (`base` del pull request).
+5. Ejecuta las pruebas reparadas tres veces con
+   `PLAYWRIGHT_BROWSERS_PATH=/tmp/gh-aw/ms-playwright npx playwright test` (las dependencias y Chromium
+   ya están instalados; no intentes instalar paquetes). Abre un PR solo con las que pasan, con la rama
+   del PR como base (`base` del pull request), desde una rama nueva `qa-reparacion/<número del PR>`
+   (nunca con el nombre de la rama del PR como prefijo).
 6. Comenta en el PR, empezando con `### Reparación E2E`: qué reparaste, qué fallas parecen defectos
    reales y la evidencia (captura o log). Si todas las fallas son de comportamiento, no abras un PR.
    Termina el comentario con esta línea:

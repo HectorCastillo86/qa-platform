@@ -284,7 +284,7 @@ def cleanup(gh, recs, cwd="."):
 
 
 def run(policy, scenarios_dir, out_dir, only="", keep=False, gh=None, cwd=".", stamp=None,
-        wait=wait_quiet, workflows_dir=".github/workflows", ref="", run_url=""):
+        wait=wait_quiet, workflows_dir=".github/workflows", ref="", run_url="", pause=time.sleep):
     gh = gh or GH(os.environ.get("GITHUB_REPOSITORY", ""))
     scenarios = [s for s in agent_eval.load_scenarios(scenarios_dir, only)
                  if not agent_eval.AGENTES[s["agente"]].get("externo")]
@@ -299,7 +299,12 @@ def run(policy, scenarios_dir, out_dir, only="", keep=False, gh=None, cwd=".", s
     since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     _git(["fetch", "-q", "origin", "main"], cwd)
     recs = []
-    for sc in scenarios:
+    # Escalonar los escenarios: abrirlos todos a la vez dispara a los agentes en paralelo y Copilot
+    # responde 429 (Too Many Requests).
+    stagger = int(get(policy, "agents.bench.stagger_seconds", 45))
+    for i, sc in enumerate(scenarios):
+        if i and stagger:
+            pause(stagger)
         rec = materialize(gh, sc, stamp, cwd)
         rec["sc"] = sc
         recs.append(rec)

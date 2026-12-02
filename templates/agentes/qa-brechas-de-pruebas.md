@@ -97,7 +97,8 @@ Aplica la skill de pruebas del stack de cada archivo (`qa-pruebas-java`, `qa-pru
    mide exactamente eso. Prefiere aserciones sobre valores concretos y casos límite a verificar
    solo que «no lanza excepción».
 6. Si quedan pruebas útiles, abre un pull request hacia la rama de este PR con el título
-   `pruebas para <CLAVE>`. Si el PR no agrega ni cambia lógica de producción (solo documentación,
+   `pruebas para <CLAVE>`, desde una rama nueva `qa/pruebas-<clave>` (nunca uses el nombre de la
+   rama de este PR como prefijo: gh-aw lo rechaza como dependencia circular). Si el PR no agrega ni cambia lógica de producción (solo documentación,
    configuración o pruebas), no abras un PR.
 7. Comenta en el PR un resumen breve que empiece con la línea `### Brechas de pruebas`: criterios
    cubiertos, criterios pendientes y riesgos que no se pudieron probar automáticamente. Termina el
