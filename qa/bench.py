@@ -36,7 +36,8 @@ class GH:
         self.repo = repo
 
     def run(self, args, check=True, timeout=600):
-        proc = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=timeout)
         if check and proc.returncode != 0:
             raise RuntimeError(f"gh {' '.join(args[:3])}…: {proc.stderr.strip()[:300]}")
         return proc.stdout if proc.returncode == 0 else None
@@ -157,13 +158,19 @@ def materialize(gh, sc, stamp, cwd="."):
     return {"branch": branch, "pr": number}
 
 
+def _is_bench_run(run):
+    """La propia ejecución del banco (y otras del banco en cola) no cuentan como pendientes."""
+    own = os.environ.get("GITHUB_RUN_ID", "")
+    return (own and str(run.get("id")) == own) or str(run.get("path", "")).endswith("/qa-banco.yml")
+
+
 def wait_quiet(gh, since_iso, timeout_s, poll_s=60, min_wait_s=240, sleep=time.sleep, clock=time.time):
     """Espera a que no queden ejecuciones de Actions pendientes creadas desde since_iso."""
     start, quiet = clock(), 0
     while clock() - start < timeout_s:
         sleep(poll_s)
         data = gh.api(f"repos/{gh.repo}/actions/runs?created=>={since_iso}&per_page=100") or {}
-        pending = [r for r in data.get("workflow_runs", []) if r.get("status") in PENDING]
+        pending = [r for r in data.get("workflow_runs", []) if r.get("status") in PENDING and not _is_bench_run(r)]
         quiet = quiet + 1 if not pending else 0
         print(f"[banco] {len(pending)} ejecuciones pendientes", flush=True)
         if quiet >= 2 and clock() - start >= min_wait_s:
@@ -277,7 +284,7 @@ def cleanup(gh, recs, cwd="."):
 
 
 def run(policy, scenarios_dir, out_dir, only="", keep=False, gh=None, cwd=".", stamp=None,
-        wait=wait_quiet, workflows_dir=".github/workflows", ref="", run_url=""):
+        wait=wait_quiet, workflows_dir=".github/workflows", ref="", run_url="", pause=time.sleep):
     gh = gh or GH(os.environ.get("GITHUB_REPOSITORY", ""))
     scenarios = [s for s in agent_eval.load_scenarios(scenarios_dir, only)
                  if not agent_eval.AGENTES[s["agente"]].get("externo")]
@@ -292,7 +299,12 @@ def run(policy, scenarios_dir, out_dir, only="", keep=False, gh=None, cwd=".", s
     since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     _git(["fetch", "-q", "origin", "main"], cwd)
     recs = []
-    for sc in scenarios:
+    # Escalonar los escenarios: abrirlos todos a la vez dispara a los agentes en paralelo y Copilot
+    # responde 429 (Too Many Requests).
+    stagger = int(get(policy, "agents.bench.stagger_seconds", 45))
+    for i, sc in enumerate(scenarios):
+        if i and stagger:
+            pause(stagger)
         rec = materialize(gh, sc, stamp, cwd)
         rec["sc"] = sc
         recs.append(rec)
@@ -342,9 +354,21 @@ def install_agents(org, ref, cwd=".", compile_cmd="gh aw compile", push=True):
     if not _git(["status", "--porcelain", ".github/workflows"], cwd).strip():
         print("Los agentes del banco ya están en esa versión.")
         return 0
-    _git(["commit", "-q", "-m", f"Agentes de qa-platform@{ref[:12]} para certificar"], cwd)
+    message = f"Agentes de qa-platform@{ref[:12]} para certificar"
+    _git(["commit", "-q", "-m", message], cwd)
     if push:
-        _git(["push", "-q", "origin", "HEAD:main"], cwd)
+        try:
+            _git(["push", "-q", "origin", "HEAD:main"], cwd)
+        except RuntimeError:
+            # main avanzó (otra ejecución instaló sus agentes, o es un re-run sobre un commit viejo):
+            # se rehace el commit sobre el main actual con los agentes de esta versión.
+            _git(["fetch", "-q", "origin", "main"], cwd)
+            _git(["reset", "-q", "--soft", "origin/main"], cwd)
+            if not _git(["status", "--porcelain", ".github/workflows"], cwd).strip():
+                print("Los agentes del banco ya están en esa versión.")
+                return 0
+            _git(["commit", "-q", "-m", message], cwd)
+            _git(["push", "-q", "origin", "HEAD:main"], cwd)
     return 0
 
 

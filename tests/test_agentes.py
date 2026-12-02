@@ -1,5 +1,6 @@
 """Certificación de agentes: evaluador, banco, métricas y plantillas."""
 import json
+import re
 import urllib.parse
 import os
 import subprocess
@@ -227,9 +228,11 @@ def test_bench_run_con_github_simulado(banco, tmp_path, pol, monkeypatch):
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     gh = FakeGH({"PAY-215": [{"user": {"login": "github-actions[bot]"}, "body": REVISION}]})
     out = tmp_path / "out"
+    pausas = []
     rc = bench.run(pol, ESCENARIOS, str(out), "revisor", gh=gh, cwd=str(banco), stamp="s1",
-                   wait=lambda *a, **k: True, ref="main@abc", run_url="http://run")
+                   wait=lambda *a, **k: True, ref="main@abc", run_url="http://run", pause=pausas.append)
     assert rc == 0
+    assert pausas == [45]  # los 2 escenarios del revisor se abren escalonados
     cert = json.loads((out / "certificacion-agentes.json").read_text())
     rev = cert["agentes"]["qa-revisor-practicas"]
     assert rev["veredicto"] == "certificado" and (rev["aprobados"], rev["total"]) == (2, 2)
@@ -303,6 +306,21 @@ def test_wait_quiet_y_estado(tmp_path):
     assert bench.status(gh, "acme/qa-platform", "abc", str(tmp_path / "no.json")) == 1
     assert gh.calls[-1][2]["state"] == "error"
     assert bench.verdict(str(cert)) == 0 and bench.verdict(str(tmp_path / "no.json")) == 1
+
+
+def test_wait_quiet_no_espera_al_propio_banco(monkeypatch):
+    # La ejecución del banco está en curso mientras espera: no debe contarse como pendiente.
+    monkeypatch.setenv("GITHUB_RUN_ID", "77")
+    propio = {"id": 77, "status": "in_progress", "path": ".github/workflows/qa-banco.yml"}
+    en_cola = {"id": 78, "status": "queued", "path": ".github/workflows/qa-banco.yml"}
+
+    class G(FakeGH):
+        def api(self, path, method="GET", fields=None, paginate=False):
+            return {"workflow_runs": [propio, en_cola]}
+    t = {"now": 0}
+    assert bench.wait_quiet(G(), "2026-01-01T00:00:00Z", 1000, poll_s=10, min_wait_s=0,
+                            sleep=lambda s: t.__setitem__("now", t["now"] + s), clock=lambda: t["now"])
+    assert t["now"] == 20
 
 
 def test_certificacion_del_pr_del_agente():
@@ -445,3 +463,38 @@ def test_agentes_con_workflow_run_tienen_ramas_acotadas():
         assert "branches-ignore" not in on["workflow_run"], name
         revisados += 1
     assert revisados == 2
+
+
+def test_install_agents_rehace_el_commit_si_main_avanzo(tmp_path):
+    def git(*args, cwd):
+        return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+    remoto, a, b = tmp_path / "remoto.git", tmp_path / "a", tmp_path / "b"
+    git("init", "-q", "--bare", "-b", "main", str(remoto), cwd=tmp_path)
+    for clon in (a, b):
+        git("clone", "-q", str(remoto), str(clon), cwd=tmp_path)
+        git("config", "user.email", "qa@example.com", cwd=clon)
+        git("config", "user.name", "qa", cwd=clon)
+    (a / "README.md").write_text("banco\n")
+    git("add", ".", cwd=a)
+    git("commit", "-q", "-m", "base", cwd=a)
+    git("push", "-q", "origin", "HEAD:main", cwd=a)
+    git("pull", "-q", "origin", "main", cwd=b)
+    # Otra ejecución hace avanzar main mientras «b» sigue en el commit anterior.
+    (a / "otro.txt").write_text("x\n")
+    git("add", ".", cwd=a)
+    git("commit", "-q", "-m", "otra ejecución", cwd=a)
+    git("push", "-q", "origin", "HEAD:main", cwd=a)
+    assert bench.install_agents("acme", "abc123", str(b), compile_cmd="", push=True) == 0
+    log = git("log", "--format=%s", "origin/main", cwd=b).splitlines()
+    assert log[:2] == ["Agentes de qa-platform@abc123 para certificar", "otra ejecución"]
+
+
+def test_pre_agent_steps_declaran_sus_variables():
+    # Con set -u, una variable sin declarar en el env del paso aborta al agente antes de empezar.
+    base = os.path.join(str(PLATFORM_DIR), "templates", "agentes")
+    for name in sorted(os.listdir(base)):
+        front = yaml.safe_load(open(os.path.join(base, name), encoding="utf-8").read().split("---")[1])
+        for step in front.get("pre-agent-steps") or []:
+            usadas = set(re.findall(r"\$\{?([A-Z][A-Z0-9_]*)", step.get("run", "")))
+            libres = {v for v in usadas if not v.startswith(("GITHUB_", "RUNNER_")) and v not in ("HOME", "PATH")}
+            assert libres <= set(step.get("env") or {}), (name, step["name"], libres - set(step.get("env") or {}))

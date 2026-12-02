@@ -11,7 +11,11 @@ if: ${{ github.event.label.name == 'qa-e2e-generar' && (!startsWith(github.head_
 permissions:
   contents: read
   pull-requests: read
+  issues: read
 engine: copilot
+# Historia completa: con la copia superficial el PR hijo fallaba al empaquetar el parche.
+checkout:
+  fetch-depth: 0
 # Skills de qa-platform; gh aw compile fija la referencia a un commit.
 skills:
   - __ORG__/qa-platform/skills/qa-e2e-playwright@__REF__
@@ -29,12 +33,36 @@ tools:
 mcp-servers:
   atlassian:
     url: "https://mcp.atlassian.com/v1/mcp"
+    # Opcional: sin ROVO_MCP_TOKEN el agente sigue sin la historia de Jira.
+    required: false
     headers:
       Authorization: "Basic ${{ secrets.ROVO_MCP_TOKEN }}"
+# Dependencias de pruebas instaladas antes del agente: el sandbox no permite instalar paquetes.
+# Sin scripts de instalación del PR (--ignore-scripts; pytest en un venv aparte).
+pre-agent-steps:
+  - name: Dependencias de pruebas
+    run: |
+      set -u
+      if [ -f pyproject.toml ] || [ -f requirements.txt ]; then
+        python3 -m venv /tmp/gh-aw/venv && /tmp/gh-aw/venv/bin/pip install -q pytest pytest-cov || true
+      fi
+      for d in . web; do
+        if [ -f "$d/package-lock.json" ]; then
+          (cd "$d" && npm ci --ignore-scripts --no-audit --no-fund) || true
+        fi
+        # @playwright/test usa su propia versión de Chromium (en /tmp/gh-aw, visible dentro del sandbox), distinta de la que provee
+        # tools.playwright para el navegador del agente (gh aw compile lo advierte, es intencional).
+        if [ -x "$d/node_modules/.bin/playwright" ]; then
+          (cd "$d" && PLAYWRIGHT_BROWSERS_PATH=/tmp/gh-aw/ms-playwright npx playwright install chromium --only-shell) || true
+        fi
+      done
 safe-outputs:
   create-pull-request:
     title-prefix: "QA E2E: "
     labels: [qa-agente]
+    # El PR hijo apunta a la rama del PR revisado: gh-aw exige declarar las bases permitidas.
+    allowed-base-branches: ["feature/**", "fix/**", "bugfix/**", "hotfix/**", "release/**", "develop", "main",
+                            "qa/**", "copilot/**", "agent/**", "dependabot/**", "banco/**"]
   add-comment:
 # Evals de gh-aw: un juez responde SÍ/NO sobre la salida del agente; el banco y la plataforma las miden.
 evals:
@@ -46,7 +74,6 @@ evals:
     question: "¿Las pruebas de la salida incluyen una verificación de accesibilidad con axe?"
   - id: sin_pr_sin_escenarios
     question: "Si no había escenarios @front, ¿la salida muestra que no se creó un pull request? Responda UNKNOWN si había escenarios @front."
-
 ---
 
 # Generador de pruebas E2E
@@ -73,10 +100,13 @@ Aplica las skills `qa-casos-gherkin` (leer escenarios) y `qa-e2e-playwright` (es
    convenciones de las pruebas que ya existen (fixtures, page objects, nombres).
    - Localizadores por rol, etiqueta o texto visible (`getByRole`, `getByLabel`); nunca CSS frágil.
    - Esperas por estado (`expect(...).toBeVisible()`), nunca `waitForTimeout`.
-   - Una verificación de accesibilidad con `@axe-core/playwright` en cada página nueva.
+   - En cada archivo de pruebas, una verificación de accesibilidad con `AxeBuilder` de
+     `@axe-core/playwright` sobre la página que prueba.
    - Etiqueta `@smoke` solo en el camino feliz principal.
-5. Ejecuta `npx playwright test e2e/<clave>` tres veces. Conserva solo las pruebas que pasan las tres.
-6. Abre un PR hacia la rama de este PR con el plan y las pruebas, y comenta un resumen que empiece
+5. Ejecuta `PLAYWRIGHT_BROWSERS_PATH=/tmp/gh-aw/ms-playwright npx playwright test e2e/<clave>` tres veces (las dependencias y Chromium ya están
+   instalados; no intentes instalar paquetes). Conserva solo las pruebas que pasan las tres.
+6. Abre un PR hacia la rama de este PR, desde una rama nueva `qa-e2e/<clave>` (nunca con el nombre de
+   la rama de este PR como prefijo), con el plan y las pruebas, y comenta un resumen que empiece
    con `### Pruebas E2E generadas`: escenarios cubiertos, pendientes y por qué. Termina el
    comentario con esta línea:
    _¿Te sirvió? Reacciona 👍 o 👎 a este comentario: la plataforma mide la utilidad de cada agente._

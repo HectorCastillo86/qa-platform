@@ -10,6 +10,7 @@ if: ${{ !startsWith(github.head_ref, 'banco/') || startsWith(github.head_ref, 'b
 permissions:
   contents: read
   pull-requests: read
+  issues: read
 engine: copilot
 # Skills de qa-platform; gh aw compile fija la referencia a un commit.
 skills:
@@ -31,7 +32,6 @@ evals:
     question: "¿La salida evita hallazgos de estilo o formato que corresponden a linters?"
   - id: sin_inventar
     question: "Si el diff no tenía problemas relevantes, ¿la salida muestra que no se publicó un comentario? Responda UNKNOWN si había problemas."
-
 ---
 
 # Revisor de buenas prácticas
@@ -52,6 +52,8 @@ Evalúa:
 
 Publica un único comentario que empiece con `### Revisión de buenas prácticas` y tenga una tabla
 `Severidad | Archivo:línea | Hallazgo | Sugerencia` (máximo 10 filas).
+La línea es la del archivo en la rama del PR, no la posición dentro del diff: abre el archivo y
+verifica que esa línea contenga el código del hallazgo antes de escribirla.
 Usa severidad Alta solo cuando hay riesgo real de falla o de seguridad. No repitas lo que
 ya reportan Sonar, Semgrep o los linters. Si no hay hallazgos relevantes, no comentes.
 Termina el comentario con esta línea:
