@@ -13,6 +13,9 @@ permissions:
   issues: read
   actions: read
 engine: copilot
+# Historia completa: con la copia superficial el PR hijo fallaba al empaquetar el parche.
+checkout:
+  fetch-depth: 0
 # Skills de qa-platform; gh aw compile fija la referencia a un commit.
 skills:
   - __ORG__/qa-platform/skills/qa-pruebas-java@__REF__

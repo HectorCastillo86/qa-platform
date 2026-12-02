@@ -36,7 +36,8 @@ class GH:
         self.repo = repo
 
     def run(self, args, check=True, timeout=600):
-        proc = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=timeout)
         if check and proc.returncode != 0:
             raise RuntimeError(f"gh {' '.join(args[:3])}…: {proc.stderr.strip()[:300]}")
         return proc.stdout if proc.returncode == 0 else None
