@@ -368,6 +368,79 @@ def test_escenario_de_conflicto_corrige_el_codigo_antes_de_probar():
     assert "50.000 pesos, inclusive" in sc["pr"]["cuerpo"]
 
 
+class _ClienteFalso:
+    def __init__(self, run=None, cert=None):
+        self._run, self._cert, self.publicados = run, cert, []
+
+    def run(self, banco, run_id):
+        return self._run
+
+    def descargar_certificado(self, banco, run_id):
+        return self._cert
+
+    def publicar(self, repo, sha, state, description, url):
+        self.publicados.append((repo, sha, state, description, url))
+
+
+SHA = "f142d6866083dda1764584ffaafafec6fb5ef0c0"
+RUN = {"path": ".github/workflows/qa-banco.yml", "html_url": "https://github.com/acme/banco/actions/runs/77"}
+
+
+def _cert(veredicto="certificado", ref="main@f142d68", run="77"):
+    return {"veredicto": veredicto, "ref": ref, "ejecucion": f"https://github.com/acme/banco/actions/runs/{run}",
+            "agentes": {"a": {"veredicto": "certificado"}, "b": {"veredicto": veredicto}}}
+
+
+def test_estado_del_banco_lo_publica_actions_verificando_el_certificado():
+    from qa import banco_estado
+    c = _ClienteFalso(RUN, _cert())
+    assert banco_estado.publicar(c, "acme/qa-platform", "acme/banco", SHA, "77", "final") == 0
+    assert c.publicados == [("acme/qa-platform", SHA, "success", "2/2 agentes certificados", RUN["html_url"])]
+    c = _ClienteFalso(RUN, _cert("rechazado"))
+    banco_estado.publicar(c, "acme/qa-platform", "acme/banco", SHA, "77", "final")
+    assert c.publicados[0][2:4] == ("failure", "1/2 agentes certificados")
+    c = _ClienteFalso(RUN)
+    banco_estado.publicar(c, "acme/qa-platform", "acme/banco", SHA, "77", "pendiente")
+    assert c.publicados[0][2:4] == ("pending", "Banco en ejecución")
+
+
+@pytest.mark.parametrize("run,cert,sha,run_id,fase,esperado", [
+    (RUN, None, SHA, "77", "final", ("error", "El banco no terminó")),
+    (RUN, _cert(ref="main@abc1234"), SHA, "77", "final", ("error", "El certificado es de otro commit (abc1234)")),
+    (RUN, _cert(run="99"), SHA, "77", "final", ("error", "El certificado es de otra ejecución del banco")),
+])
+def test_un_aviso_que_no_calza_con_el_certificado_no_queda_en_verde(run, cert, sha, run_id, fase, esperado):
+    from qa import banco_estado
+    c = _ClienteFalso(run, cert)
+    banco_estado.publicar(c, "acme/qa-platform", "acme/banco", sha, run_id, fase)
+    assert c.publicados[0][2:4] == esperado
+
+
+@pytest.mark.parametrize("run,sha,run_id,fase", [
+    ({"path": ".github/workflows/otro.yml"}, SHA, "77", "final"),   # no es el workflow del banco
+    (None, SHA, "77", "final"),                                     # la ejecución no existe
+    (RUN, "abc", "77", "final"),
+    (RUN, SHA, "77; rm -rf /", "final"),
+    (RUN, SHA, "77", "aprobado"),
+])
+def test_avisos_invalidos_no_publican_nada(run, sha, run_id, fase):
+    from qa import banco_estado
+    c = _ClienteFalso(run, _cert())
+    assert banco_estado.publicar(c, "acme/qa-platform", "acme/banco", sha, run_id, fase) == 1
+    assert c.publicados == []
+
+
+def test_banco_avisa_a_qa_platform_y_actions_publica_el_estado():
+    banco = open(os.path.join(PLATFORM_DIR, "templates", "qa-banco.yml"), encoding="utf-8").read()
+    assert banco.count('"event_type":"qa-agentes-estado"') == 2 and "qa bench-status" in banco  # con respaldo
+    rec = yaml.safe_load(open(os.path.join(PLATFORM_DIR, ".github", "workflows", "agentes-recertificar.yml"),
+                              encoding="utf-8"))
+    assert rec[True]["repository_dispatch"]["types"] == ["qa-agentes-estado"]
+    assert rec["jobs"]["solicitar"]["if"] == "github.event_name != 'repository_dispatch'"
+    pub = rec["jobs"]["publicar"]
+    assert pub["steps"][-1]["env"]["GH_TOKEN"] == "${{ github.token }}" and "qa bench-publish" in pub["steps"][-1]["run"]
+
+
 def test_workflow_del_banco_y_recertificacion():
     banco = yaml.safe_load(open(os.path.join(PLATFORM_DIR, "templates", "qa-banco.yml"), encoding="utf-8"))
     steps = " ".join(str(s.get("run", "")) for s in banco["jobs"]["certificar"]["steps"])

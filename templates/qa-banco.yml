@@ -6,8 +6,13 @@ name: qa-banco-agentes
 #
 # Secretos:
 #   QA_BANCO_TOKEN   token (app o fine-grained) con contents, pull requests, actions, workflows y
-#                    statuses de escritura en este repo y statuses en qa-platform. Los PR creados con
+#                    statuses de escritura en este repo, y contents de escritura en qa-platform (para
+#                    avisarle el resultado con un repository_dispatch). Los PR creados con
 #                    GITHUB_TOKEN no disparan workflows, por eso hace falta un token propio.
+#
+# El estado «qa / certificación de agentes» lo publica qa-platform (workflow agentes-recertificar)
+# con su GITHUB_TOKEN, para que la regla de rama pueda exigir que venga de GitHub Actions. Si el aviso
+# no se puede enviar, el banco publica el estado directamente, como antes.
 #   COPILOT_GITHUB_TOKEN  motor de los agentes (licencia de Copilot).
 #   JIRA_BASE_URL, JIRA_USER_EMAIL, JIRA_API_TOKEN  (opcionales) ticket por agente rechazado;
 #                    proyecto en agents.jira.project de .qa/policy.yml.
@@ -68,11 +73,12 @@ jobs:
           gh extension install github/gh-aw
       - name: Estado pendiente en qa-platform
         if: env.QA_ORIGEN_SHA != ''
-        run: >-
-          gh api -X POST "repos/$QA_ORIGEN_REPO/statuses/$QA_ORIGEN_SHA"
-          -f state=pending -f context="qa / certificación de agentes"
-          -f description="Banco en ejecución"
-          -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        run: |
+          printf '{"event_type":"qa-agentes-estado","client_payload":{"sha":"%s","run_id":"%s","fase":"pendiente"}}' \
+            "$QA_ORIGEN_SHA" "$GITHUB_RUN_ID" | gh api -X POST "repos/$QA_ORIGEN_REPO/dispatches" --input - \
+          || gh api -X POST "repos/$QA_ORIGEN_REPO/statuses/$QA_ORIGEN_SHA" \
+               -f state=pending -f context="qa / certificación de agentes" -f description="Banco en ejecución" \
+               -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: Instalar los agentes de esa versión
         run: qa bench-agents --org "$GITHUB_REPOSITORY_OWNER" --ref "$(git -C .qa-platform rev-parse HEAD)"
       - name: Correr los escenarios
@@ -89,11 +95,14 @@ jobs:
           name: certificacion-agentes
           path: banco/
           retention-days: 90
+      # Va después de subir el artefacto: qa-platform descarga el certificado de esta ejecución.
       - name: Estado final en qa-platform
         if: always() && env.QA_ORIGEN_SHA != ''
-        run: >-
-          qa bench-status --repo "$QA_ORIGEN_REPO" --sha "$QA_ORIGEN_SHA" --cert banco/certificacion-agentes.json
-          --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        run: |
+          printf '{"event_type":"qa-agentes-estado","client_payload":{"sha":"%s","run_id":"%s","fase":"final"}}' \
+            "$QA_ORIGEN_SHA" "$GITHUB_RUN_ID" | gh api -X POST "repos/$QA_ORIGEN_REPO/dispatches" --input - \
+          || qa bench-status --repo "$QA_ORIGEN_REPO" --sha "$QA_ORIGEN_SHA" --cert banco/certificacion-agentes.json \
+               --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: Tickets en Jira por agente rechazado
         if: always()
         env:
