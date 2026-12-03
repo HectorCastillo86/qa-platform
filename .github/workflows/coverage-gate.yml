@@ -21,7 +21,7 @@ on:
         default: ""
       platform-ref:
         type: string
-        default: v1
+        default: v2
       platform-repo:
         type: string
         default: ""
