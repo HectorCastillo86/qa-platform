@@ -168,7 +168,7 @@ def build_parser():
     f = sub.add_parser("factory", help="Instala el pipeline en un repo")
     f.add_argument("--repo-dir", default=".")
     f.add_argument("--org", required=True)
-    f.add_argument("--ref", default="v1")
+    f.add_argument("--ref", default="v2")
     f.add_argument("--agents", action="store_true")
     f.add_argument("--force", action="store_true")
     f.add_argument("--qa-owners", default="", help="Dueños de código de QA, ej. @org/qa (escribe .github/CODEOWNERS)")

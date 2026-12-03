@@ -47,14 +47,25 @@ Jira (historia) ──► PR ──► plan ──┬─► suites (matriz) ─�
 | `docs/certificacion-agentes.md` | Cómo se certifica a los agentes: control por ejecución, métricas de uso y banco de escenarios |
 | `docs/presentacion/` | Presentación del modelo (abrir `index.html` en el navegador) y tablero con datos de ejemplo |
 
+## Versiones
+
+| Versión | Qué trae |
+|---|---|
+| `v2` (vigente) | Lo de `v1` más: mutación por PR y auditoría semanal, riesgo del cambio, guardián de pruebas, agentes E2E, pruebas inestables, tablero; mínimos de fiscalización que ningún repo puede bajar, aprobación de QA para la política, excepciones aprobadas en Jira (por PR y por repositorio, con vencimiento); conflictos entre criterios y código reportados por los agentes; banco de 12 escenarios con el estado publicado por GitHub Actions. Detalle en `docs/mejoras-v2.md` y `docs/fiscalizacion.md`. |
+| `v1` | Certificación determinista de cada PR (8 suites, puerta de cobertura, veredicto, Jira) y agentes que proponen cambios. |
+
+**Pendiente según el cliente:** conectar Jira y Rovo (`docs/jira-rovo.md`). Sin Jira el modelo funciona
+completo; solo no se pueden aplicar excepciones de cobertura (rigen siempre los mínimos).
+
 ## Puesta en marcha
 
-1. **Cree el repo** `<org>/qa-platform` con este contenido y publique el tag `v1`:
+1. **Cree el repo** `<org>/qa-platform` con este contenido y publique el tag de la versión vigente, `v2`:
    ```bash
-   git tag v1 && git push origin v1
+   git tag v2 && git push origin v2
    ```
-   Para actualizar a todos los repos: mueva el tag (`git tag -f v1 && git push -f origin v1`).
-   Para cambios incompatibles, publique `v2`.
+   Los aplicativos apuntan a ese tag (`@v2`), no a `main`: un cambio en `main` les llega solo cuando
+   se mueve el tag, después de probarlo (`git tag -f v2 && git push -f origin v2`). Para cambios
+   incompatibles, publique `v3`.
 2. **Permita reutilizar los workflows:** en *Settings → Actions → General → Access* del repo,
    elija «Accessible from repositories in the organization».
 3. **Acceso al código de la plataforma:** los jobs hacen checkout de `qa-platform` en

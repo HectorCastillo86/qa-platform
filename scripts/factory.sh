@@ -25,13 +25,13 @@ for raw in "${TARGETS[@]}"; do
   FLAGS=()
   [ "${AGENTS:-false}" = "true" ] && FLAGS+=(--agents)
   [ -n "${QA_OWNERS:-}" ] && FLAGS+=(--qa-owners "$QA_OWNERS")
-  qa factory --repo-dir . --org "$ORG" --ref "${PLATFORM_REF:-v1}" "${FLAGS[@]}" | tee "$RUNNER_TEMP/factory.json"
+  qa factory --repo-dir . --org "$ORG" --ref "${PLATFORM_REF:-v2}" "${FLAGS[@]}" | tee "$RUNNER_TEMP/factory.json"
   if [ -z "$(git status --porcelain)" ]; then
     echo "Sin cambios: el repo ya tiene el pipeline."
     popd >/dev/null; echo "::endgroup::"; continue
   fi
   git add -A
-  git commit -qm "Instala certificación QA (qa-platform ${PLATFORM_REF:-v1})"
+  git commit -qm "Instala certificación QA (qa-platform ${PLATFORM_REF:-v2})"
   git push -q -u origin "$BRANCH"
   gh pr create --title "QA: instala el pipeline de certificación" --body "$(cat <<EOF
 Este PR fue generado por **Action Factory** de \`$ORG/qa-platform\`.

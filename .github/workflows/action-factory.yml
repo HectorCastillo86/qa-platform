@@ -9,7 +9,7 @@ on:
         required: true
       platform-ref:
         description: Versión de la plataforma que usarán los repos
-        default: v1
+        default: v2
       agents:
         description: Incluir agentes generativos (GitHub Agentic Workflows)
         type: boolean

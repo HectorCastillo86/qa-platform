@@ -6,7 +6,7 @@ on:
       platform-ref:
         description: Versión de qa-platform (tag o rama)
         type: string
-        default: v1
+        default: v2
       platform-repo:
         description: Repositorio de la plataforma (por defecto <org>/qa-platform)
         type: string
