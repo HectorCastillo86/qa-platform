@@ -165,13 +165,14 @@ def build_parser():
     f.add_argument("--ref", default="v1")
     f.add_argument("--agents", action="store_true")
     f.add_argument("--force", action="store_true")
+    f.add_argument("--qa-owners", default="", help="Dueños de código de QA, ej. @org/qa (escribe .github/CODEOWNERS)")
     return p
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
     if args.cmd == "factory":
-        return factory.init(args.repo_dir, args.org, args.ref, args.agents, args.force)
+        return factory.init(args.repo_dir, args.org, args.ref, args.agents, args.force, args.qa_owners)
     if args.cmd == "bench-init":
         return bench.init(args.dir, args.org, args.ref, args.force)
     if args.cmd == "bench-agents":

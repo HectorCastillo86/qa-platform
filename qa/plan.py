@@ -7,7 +7,7 @@ import subprocess
 
 from . import records
 from .detect import resolve_stacks
-from .policy import get
+from .policy import floor_findings, get
 
 
 def match(path, pattern):
@@ -105,11 +105,21 @@ def run(policy, repo_dir="."):
     key = find_jira_key(policy, [head_ref, pr.get("title", "")])
     if key:
         records.add("plan", "Clave Jira", "ok", True, key)
+    elif os.environ.get("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch"):
+        records.add("plan", "Clave Jira", "skip", False, "Ejecución programada o manual: no hay PR ni historia")
     elif get(policy, "jira.require_key", True):
         records.add("plan", "Clave Jira", "fail", True,
                     "No se encontró la clave en la rama ni en el título del PR (ej. feature/PAY-142-descripcion).")
     else:
         records.add("plan", "Clave Jira", "skip", False, "Opcional según la política")
+    if get(policy, "fiscalizacion.pisos", False):
+        ajustes = floor_findings(policy)
+        if ajustes:
+            records.add("plan", "Mínimos de la plataforma", "warn", False,
+                        "El .qa/policy.yml del repo pide menos de lo permitido; se aplicó el mínimo:\n"
+                        + "\n".join(f"- {a}" for a in ajustes))
+        else:
+            records.add("plan", "Mínimos de la plataforma", "ok", False, "La política del repo respeta los mínimos")
     records.add("plan", "Stacks detectados", "ok" if stacks else "warn", False,
                 ", ".join(f"{s['stack']} ({s['dir']})" for s in stacks) or "Ninguno")
     records.add("plan", "Suites seleccionadas", "ok", False, f"{', '.join(suites)} — según {scope}")

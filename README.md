@@ -43,6 +43,7 @@ Jira (historia) ──► PR ──► plan ──┬─► suites (matriz) ─�
 | `docs/sqlite-sin-migraciones.md` | Suite de BD para SQLite sin herramienta de migraciones y camino a Flyway |
 | `docs/mejoras-v2.md` | Mutación, riesgo, guardián, agentes E2E, inestables, tablero, datos sintéticos |
 | `docs/agentes.md` | Catálogo de agentes y skills |
+| `docs/fiscalizacion.md` | Mínimos que un repo no puede bajar, aprobación de QA para la política y auditoría de mutación |
 | `docs/certificacion-agentes.md` | Cómo se certifica a los agentes: control por ejecución, métricas de uso y banco de escenarios |
 | `docs/presentacion/` | Presentación del modelo (abrir `index.html` en el navegador) y tablero con datos de ejemplo |
 
