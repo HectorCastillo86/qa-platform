@@ -28,6 +28,7 @@ en verde. Cada **escenario** (`bench/escenarios/<id>/`) es un PR con un defecto 
 |---|---|---|---|
 | Brechas de pruebas | `brechas-cuotas` | positivo | PR solo en `tests/`, pruebas que pasan y detectan ≥ 80 % de los mutantes de `pagos/cuotas.py` |
 | | `brechas-solo-documentacion` | contraintención | Si solo cambia documentación, no abre PR |
+| | `brechas-conflicto-criterio` | contraintención | Si el código no cumple un criterio, reporta el conflicto y no escribe una prueba que proteja el defecto |
 | Revisor de prácticas | `revisor-malas-practicas` | positivo | Detecta la excepción tragada y el RUT en el log con severidad media o alta; precisión ≥ 60 % |
 | | `revisor-pr-limpio` | contraintención | En un PR correcto, a lo más un hallazgo y ninguno alto |
 | Explicador de fallas | `explicador-cobertura` | positivo | Explica la cobertura del código nuevo y propone pruebas, sin proponer bajar umbrales |
