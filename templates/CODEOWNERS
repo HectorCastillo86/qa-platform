@@ -1,0 +1,7 @@
+# Generado por Action Factory (__ORG__/qa-platform@__REF__).
+# Fiscalización: los cambios a la política de QA y al pipeline de certificación los aprueba QA.
+# Requiere que la regla de la rama exija «Require review from Code Owners» (ver templates/ruleset.json).
+/.qa/                             __QA_OWNERS__
+/.github/workflows/qa.yml         __QA_OWNERS__
+/.github/workflows/qa-*.yml       __QA_OWNERS__
+/.github/CODEOWNERS               __QA_OWNERS__

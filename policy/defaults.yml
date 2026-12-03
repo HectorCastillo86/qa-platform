@@ -1,6 +1,20 @@
 # Política por defecto de la plataforma QA.
-# Cada repo puede sobrescribir cualquier clave en .qa/policy.yml (se combina en profundidad).
+# Cada repo puede sobrescribir cualquier clave en .qa/policy.yml (se combina en profundidad),
+# salvo los mínimos de la sección «fiscalizacion»: un repo puede exigir más, nunca menos.
 version: 1
+
+# ── Fiscalización: mínimos que ningún repo puede bajar con su .qa/policy.yml ──
+# Se lee solo de la plataforma (un repo no puede apagarla). Con pisos activos:
+# - cobertura: cada rama y stack se evalúa también con las reglas de esta política (gana la más exigente);
+# - mutación: min_score no baja y, si aquí es bloqueante, el repo no puede volverla informativa;
+# - suites protegidas: no se desactivan, no suben su riesgo mínimo y sus rutas solo se amplían;
+# - claves bloqueadas: las define solo la plataforma.
+# Lo que el repo intentó bajar aparece en el plan («Mínimos de la plataforma»). Para bajar un umbral
+# en un PR puntual está la excepción aprobada en Jira (coverage.exceptions).
+fiscalizacion:
+  pisos: true
+  suites_protegidas: [servicios, mutacion]
+  claves_bloqueadas: ["coverage.exceptions", "guard"]
 
 toolchain:
   java: "21"
@@ -177,6 +191,10 @@ mutation:
   per_mutant_seconds: 120
   exclude: ["**/tests/**", "**/test/**", "**/test_*.py", "**/*_test.py", "**/conftest.py", "**/migrations/**", "**/alembic/**"]
   by_stack: {}                    # ej: { java: { min_score: 70, blocking: true } }
+  # Auditoría programada (.github/workflows/qa-auditoria.yml): todo el código, solo informa.
+  auditoria:
+    max_mutants: 400              # Python: tope de mutantes por corrida
+    budget_minutes: 150
 
 # ── Pruebas inestables ──
 flaky:
