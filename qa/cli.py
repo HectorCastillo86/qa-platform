@@ -144,6 +144,12 @@ def build_parser():
     bs.add_argument("--sha", required=True)
     bs.add_argument("--cert", required=True)
     bs.add_argument("--url", default="")
+    bp = sub.add_parser("bench-publish", help="Publica en qa-platform, como GitHub Actions, el estado que avisó el banco")
+    bp.add_argument("--repo", required=True, help="Repositorio de qa-platform (owner/repo)")
+    bp.add_argument("--banco", default="", help="Repositorio del banco (vars.QA_BANCO_REPO)")
+    bp.add_argument("--sha", required=True)
+    bp.add_argument("--run-id", required=True)
+    bp.add_argument("--fase", required=True, help="pendiente | final")
     bj = sub.add_parser("bench-tickets", help="Tickets Jira por agente rechazado en el banco")
     bj.add_argument("--cert", required=True)
     bj.add_argument("--url", default="")
@@ -165,13 +171,14 @@ def build_parser():
     f.add_argument("--ref", default="v1")
     f.add_argument("--agents", action="store_true")
     f.add_argument("--force", action="store_true")
+    f.add_argument("--qa-owners", default="", help="Dueños de código de QA, ej. @org/qa (escribe .github/CODEOWNERS)")
     return p
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
     if args.cmd == "factory":
-        return factory.init(args.repo_dir, args.org, args.ref, args.agents, args.force)
+        return factory.init(args.repo_dir, args.org, args.ref, args.agents, args.force, args.qa_owners)
     if args.cmd == "bench-init":
         return bench.init(args.dir, args.org, args.ref, args.force)
     if args.cmd == "bench-agents":
@@ -180,6 +187,10 @@ def main(argv=None):
         return bench.verdict(args.cert)
     if args.cmd == "bench-status":
         return bench.status(bench.GH(args.repo), args.repo, args.sha, args.cert, args.url)
+    if args.cmd == "bench-publish":
+        from . import banco_estado
+        cliente = banco_estado.Cliente(os.environ.get("BANCO_TOKEN", ""), os.environ.get("GH_TOKEN", ""))
+        return banco_estado.publicar(cliente, args.repo, args.banco, args.sha, args.run_id, args.fase)
     if args.cmd == "bench-validate":
         bad = 0
         for sc in agent_eval.load_scenarios(args.escenarios):

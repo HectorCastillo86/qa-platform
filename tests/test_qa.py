@@ -35,6 +35,80 @@ def test_regla_mas_estricta_entre_origen_y_destino(pol):
     assert rule["global_min"] == 75 and rule["new_code_min"] == 80 and rule["mode"] == "block"
 
 
+def _repo_policy(tmp_path, text):
+    (tmp_path / ".qa").mkdir(exist_ok=True)
+    (tmp_path / ".qa" / "policy.yml").write_text(text)
+    return policy.load(str(tmp_path))
+
+
+def test_un_repo_no_puede_bajar_los_minimos(tmp_path):
+    pol = _repo_policy(tmp_path, """
+coverage:
+  resolve: head
+  branches:
+    main: { global: 60, new_code: 50, mode: report }
+    "feature/*": { new_code: 40, mode: report }
+  by_stack: { java: { branches: { main: { new_code: 30 } } } }
+  exceptions: { label: cualquiera }
+mutation:
+  min_score: 20
+  blocking: false
+  by_stack: { java: { min_score: 10 } }
+suites:
+  servicios: { enabled: false, paths: ["x/**"] }
+  mutacion: { min_risk: alto }
+guard: { skip_pattern: nada }
+fiscalizacion: { pisos: false }
+""")
+    rule = policy.resolve(pol, "feature/PAY-1", "main", "java")
+    assert (rule["global_min"], rule["new_code_min"], rule["mode"]) == (85, 90, "block")
+    rule = policy.resolve(pol, "feature/PAY-1")
+    assert (rule["new_code_min"], rule["mode"]) == (80, "block-new-code")
+    assert pol["mutation"]["min_score"] == 60 and pol["mutation"]["by_stack"]["java"]["min_score"] == 60
+    assert pol["suites"]["servicios"]["enabled"] and "src/**" in pol["suites"]["servicios"]["paths"]
+    assert "x/**" in pol["suites"]["servicios"]["paths"] and pol["suites"]["mutacion"]["min_risk"] == "medio"
+    assert pol["coverage"]["exceptions"]["label"] == "qa-excepcion-cobertura"
+    assert pol["guard"]["skip_pattern"].startswith("@Disabled")
+    assert pol["fiscalizacion"]["pisos"] is True                       # el repo no puede apagar los mínimos
+    found = "\n".join(policy.floor_findings(pol))
+    for part in ("coverage.resolve", "coverage.branches.main.new_code", "coverage.branches.main.mode",
+                 "coverage.branches.main.global", "coverage.branches.feature/*.new_code",
+                 "coverage.by_stack.java.branches.main.new_code", "mutation.min_score",
+                 "mutation.by_stack.java.min_score", "suites.servicios.enabled", "suites.mutacion.min_risk",
+                 "coverage.exceptions", "guard"):
+        assert part in found, part
+
+
+def test_un_repo_puede_exigir_mas_y_la_mutacion_bloqueante_no_se_apaga(tmp_path):
+    pol = _repo_policy(tmp_path, """
+coverage:
+  branches: { main: { global: 90, new_code: 95 } }
+  exclude: ["**/config/**"]
+mutation: { min_score: 75 }
+""")
+    rule = policy.resolve(pol, "main")
+    assert (rule["global_min"], rule["new_code_min"]) == (90, 95)
+    assert pol["mutation"]["min_score"] == 75
+    assert policy.floor_findings(pol) == ["coverage.exclude: el repo excluye además **/config/** "
+                                          "(se respeta; queda registrado)"]
+    platform = policy.load(str(tmp_path / "vacio"))
+    platform["mutation"]["blocking"] = True
+    ajustada = policy.apply_floors(policy.deep_merge(platform, {"mutation": {"blocking": False}}),
+                                   platform, {"mutation": {"blocking": False}})
+    assert ajustada["mutation"]["blocking"] is True
+
+
+def test_plan_muestra_los_minimos_aplicados(tmp_path, monkeypatch):
+    pol = _repo_policy(tmp_path, "mutation: { min_score: 10 }\n")
+    monkeypatch.chdir(tmp_path)
+    subprocess.run(["git", "init", "-q"], check=True)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    plan.run(pol, str(tmp_path))
+    recs = {r["name"]: r for r in records.load("plan")}
+    assert recs["Mínimos de la plataforma"]["status"] == "warn" and "mutation.min_score" in recs["Mínimos de la plataforma"]["detail"]
+    assert recs["Clave Jira"]["status"] == "skip"                       # auditoría programada: sin PR
+
+
 def test_hotfix_no_puede_bajar(pol):
     rule = policy.resolve(pol, "hotfix/PAY-9", "main")
     assert rule["no_decrease"] and rule["global_min"] == 85
@@ -285,6 +359,27 @@ def test_gate_monorepo_evalua_cada_tecnologia(tmp_path, monkeypatch, pol):
     assert recs["Cobertura de código nuevo · angular"] == "ok"
 
 
+def test_fabrica_instala_auditoria_y_dueños_de_la_politica(tmp_path, capsys):
+    from qa import factory
+    factory.init(str(tmp_path), "acme", "v1")
+    assert not (tmp_path / ".github" / "CODEOWNERS").exists() and "Sin --qa-owners" in capsys.readouterr().out
+    audit = (tmp_path / ".github" / "workflows" / "qa-auditoria.yml").read_text()
+    assert "mutacion-completa: true" in audit and "acme/qa-platform/.github/workflows/suite.yml@v1" in audit
+
+    other = tmp_path / "otro"
+    (other / ".github").mkdir(parents=True)
+    (other / ".github" / "CODEOWNERS").write_text("* @acme/dev\n/.qa/ @acme/arquitectura\n")
+    factory.init(str(other), "acme", "v1", qa_owners="@acme/qa")
+    owners = (other / ".github" / "CODEOWNERS").read_text()
+    assert "/.qa/ @acme/arquitectura" in owners and "/.qa/ @acme/qa" not in owners   # respeta la línea existente
+    assert "/.github/workflows/qa.yml         @acme/qa" in owners and "* @acme/dev" in owners
+
+    nuevo = tmp_path / "nuevo"
+    nuevo.mkdir()
+    factory.init(str(nuevo), "acme", "v1", qa_owners="@acme/qa")
+    assert "/.qa/                             @acme/qa" in (nuevo / ".github" / "CODEOWNERS").read_text()
+
+
 def test_fabrica_agrega_guia_por_tecnologia(tmp_path):
     (tmp_path / "pom.xml").write_text("<project/>")
     (tmp_path / "web").mkdir()
@@ -489,6 +584,24 @@ def test_mutacion_python_detecta_pruebas_debiles(tmp_path, monkeypatch, pol):
     mutation.gate(pol, [{"stack": "python", "dir": "."}], str(repo))
     strong = _recs("mutacion")["Puntaje de mutación · python"]
     assert strong["status"] == "ok"
+
+
+def test_auditoria_de_mutacion_muta_todo_el_codigo_y_solo_informa(tmp_path, monkeypatch, pol):
+    # Código heredado que ningún PR toca: la auditoría lo muta igual.
+    repo = _git_repo(tmp_path, {"calc.py": CALC, "test_calc.py": "from calc import precio_final\n\n"
+                                "def test_algo():\n    precio_final(100, 3)\n"}, {"README.md": "x\n"})
+    monkeypatch.chdir(repo)
+    monkeypatch.setenv("QA_MUTACION_COMPLETA", "1")
+    monkeypatch.setenv("QA_MUTATION_TEST_CMD", f"{sys.executable} -m pytest -x -q -p no:cacheprovider")
+    monkeypatch.setenv("QA_MUTATION_COMPILE_CMD", f"{sys.executable} -m py_compile")
+    pol = policy.deep_merge(pol, {"mutation": {"blocking": True}})
+    assert mutation.python_command(pol, ".") == 0
+    mutants = json.load(open(os.path.join(records.suite_dir("mutacion"), "python-mutants.json")))
+    assert mutants and {m["file"] for m in mutants} == {"calc.py"}      # las pruebas no se mutan
+    mutation.gate(pol, [{"stack": "python", "dir": "."}], str(repo))
+    rec = _recs("mutacion")["Auditoría de mutación · python"]
+    assert rec["status"] == "warn" and not rec["blocking"] and "en todo el código" in rec["detail"]
+    assert records.finalize("mutacion") == 0
 
 
 def test_reportes_pit_y_stryker(tmp_path):

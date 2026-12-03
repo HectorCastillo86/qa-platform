@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Mutación Java con PIT solo sobre las clases cambiadas en el PR. Requiere pitest-maven en el pom
+# Mutación Java con PIT solo sobre las clases cambiadas en el PR (todas con QA_MUTACION_COMPLETA=1). Requiere pitest-maven en el pom
 # (o el plugin info.solidsoft.pitest en Gradle). Sale con 78 si no aplica.
 set -eo pipefail
 # shellcheck source=/dev/null
 source "$QA_PLATFORM_DIR/scripts/stacks/java-env.sh"
 
-if [ -z "${QA_BASE_REF:-}" ]; then
+COMPLETA="${QA_MUTACION_COMPLETA:-}"
+if [ -z "$COMPLETA" ] && [ -z "${QA_BASE_REF:-}" ]; then
   echo "La mutación incremental corre en pull requests (necesita rama base)."
   exit 78
 fi
@@ -29,6 +30,14 @@ PIT no está configurado. Agregue al pom (build > plugins) y vuelva a ejecutar:
 </plugin>
 EOF
     exit 78
+  fi
+  if [ -n "$COMPLETA" ]; then
+    # Auditoría: PIT muta todas las clases del proyecto (targetClasses por defecto = groupId).
+    echo "Auditoría de mutación: todas las clases de producción."
+    "${MVN[@]}" test-compile org.pitest:pitest-maven:mutationCoverage \
+      -DtimestampedReports=false -DoutputFormats=XML,HTML \
+      -DfailWhenNoMutations=false -DmutationThreshold=0 -DcoverageThreshold=0
+    exit 0
   fi
   mapfile -t files < <(git diff --name-only --relative --diff-filter=AM "origin/${QA_BASE_REF}...HEAD" -- '*.java' \
     | grep -E '(^|/)src/main/java/' || true)

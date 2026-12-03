@@ -1,7 +1,10 @@
 name: agentes-recertificar
 # Estado «qa / certificación de agentes» en cada PR, para poder exigirlo en la regla de rama de main:
 # - Si el PR no toca skills, agentes, escenarios ni el evaluador: éxito inmediato.
-# - Si los toca: pide al banco que certifique esa versión; el banco responde con el estado final.
+# - Si los toca: pide al banco que certifique esa versión.
+# - El banco avisa su avance con el evento qa-agentes-estado y el job «publicar» publica el estado
+#   con el GITHUB_TOKEN: así el check viene de GitHub Actions y la regla de rama puede exigir ese
+#   origen. El aviso no se cree a ciegas: se verifica la ejecución del banco y su certificado.
 # Requiere la variable QA_BANCO_REPO (ej. ORG/qa-agentes-banco) y el secreto QA_BANCO_TOKEN.
 on:
   pull_request:
@@ -9,6 +12,8 @@ on:
     branches: [main]
     paths: ["skills/**", "templates/agentes/**", "bench/**", "qa/agent_eval.py", "qa/bench.py"]
   workflow_dispatch:
+  repository_dispatch:
+    types: [qa-agentes-estado]   # lo envía el banco: pendiente al empezar, final al terminar
 
 permissions:
   contents: read
@@ -17,6 +22,7 @@ permissions:
 
 jobs:
   solicitar:
+    if: github.event_name != 'repository_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -49,3 +55,22 @@ jobs:
            "client_payload": {"ref": "$SHA", "sha": "$SHA", "repo": "$GITHUB_REPOSITORY"}}
           EOF
           echo "Certificación solicitada a $BANCO para $SHA."
+
+  publicar:
+    if: github.event_name == 'repository_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: .qa-platform
+      - uses: ./.qa-platform/.github/actions/bootstrap
+      - name: Publicar el estado que avisó el banco
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BANCO_TOKEN: ${{ secrets.QA_BANCO_TOKEN }}
+          BANCO: ${{ vars.QA_BANCO_REPO }}
+          SHA: ${{ github.event.client_payload.sha }}
+          RUN_ID: ${{ github.event.client_payload.run_id }}
+          FASE: ${{ github.event.client_payload.fase }}
+        run: qa bench-publish --repo "$GITHUB_REPOSITORY" --banco "$BANCO" --sha "$SHA" --run-id "$RUN_ID" --fase "$FASE"

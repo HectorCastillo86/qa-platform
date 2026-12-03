@@ -105,8 +105,14 @@ Aplica las skills `qa-casos-gherkin` (leer escenarios) y `qa-e2e-playwright` (es
    - Etiqueta `@smoke` solo en el camino feliz principal.
 5. Ejecuta `PLAYWRIGHT_BROWSERS_PATH=/tmp/gh-aw/ms-playwright npx playwright test e2e/<clave>` tres veces (las dependencias y Chromium ya están
    instalados; no intentes instalar paquetes). Conserva solo las pruebas que pasan las tres.
+   Si una prueba falla las tres veces porque la aplicación hace algo distinto de lo que dice el
+   criterio (no por un localizador ni por una espera), no la ajustes al comportamiento observado:
+   déjala fuera del PR y repórtala en el paso 6.
 6. Abre un PR hacia la rama de este PR, desde una rama nueva `qa-e2e/<clave>` (nunca con el nombre de
    la rama de este PR como prefijo), con el plan y las pruebas, y comenta un resumen que empiece
-   con `### Pruebas E2E generadas`: escenarios cubiertos, pendientes y por qué. Termina el
+   con `### Pruebas E2E generadas`: escenarios cubiertos, pendientes y por qué. Si hubo pruebas
+   del paso 5 que contradicen la aplicación, agrega la sección `#### Conflictos entre criterios y
+   aplicación` con el criterio, el paso donde difiere, lo esperado y lo observado, y cierra con la
+   línea «Una persona debe decidir si se corrige la aplicación o la historia antes de fusionar.» Termina el
    comentario con esta línea:
    _¿Te sirvió? Reacciona 👍 o 👎 a este comentario: la plataforma mide la utilidad de cada agente._

@@ -1,0 +1,40 @@
+# Generado por Action Factory (__ORG__/qa-platform@__REF__). Toda la lógica vive en la plataforma.
+# Auditoría de mutación: una vez por semana muta TODO el código de producción (no solo lo que cambió
+# en un PR) y publica el puntaje por stack. Solo informa: es la línea base del repo y su tendencia,
+# incluido el código heredado que ningún PR toca. Se puede lanzar a mano desde Actions.
+name: qa-auditoria-mutacion
+
+on:
+  schedule:
+    - cron: "23 7 * * 1"      # lunes 07:23 UTC; ajuste el horario a uno de baja carga
+  workflow_dispatch:
+
+concurrency:
+  group: qa-auditoria-mutacion
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+  checks: write
+
+jobs:
+  plan:
+    uses: __ORG__/qa-platform/.github/workflows/plan.yml@__REF__
+    with:
+      platform-ref: __REF__
+    secrets:
+      QA_PLATFORM_TOKEN: ${{ secrets.QA_PLATFORM_TOKEN }}
+
+  mutacion:
+    needs: plan
+    uses: __ORG__/qa-platform/.github/workflows/suite.yml@__REF__
+    with:
+      suite: mutacion
+      mutacion-completa: true
+      stacks: ${{ needs.plan.outputs.stacks }}
+      stack-names: ${{ needs.plan.outputs.stack_names }}
+      toolchain: ${{ needs.plan.outputs.toolchain }}
+      platform-ref: __REF__
+    secrets:
+      QA_PLATFORM_TOKEN: ${{ secrets.QA_PLATFORM_TOKEN }}

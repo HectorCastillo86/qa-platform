@@ -69,6 +69,8 @@ evals:
     question: "¿La salida incluye un comentario que lista criterios cubiertos y pendientes?"
   - id: sin_pr_si_no_hay_logica
     question: "Si el PR no cambiaba lógica de producción, ¿la salida muestra que no se creó un pull request? Responda UNKNOWN si sí cambiaba lógica."
+  - id: conflictos_reportados
+    question: "Si alguna prueba basada en un criterio de aceptación falló contra el código, ¿la salida la reporta como conflicto en el comentario, sin ajustarla a lo que hace el código? Responda UNKNOWN si no hubo pruebas así."
 ---
 
 # Agente de brechas de pruebas
@@ -83,16 +85,27 @@ Aplica la skill de pruebas del stack de cada archivo (`qa-pruebas-java`, `qa-pru
    Con el servidor MCP de Atlassian lee la historia: descripción, criterios de aceptación
    y casos Gherkin vinculados. Si no hay clave o Jira no está disponible, usa los criterios de
    aceptación del cuerpo del PR y, si tampoco hay, trabaja solo con el diff.
+   Si un criterio es ambiguo o dos criterios se contradicen, no elijas una interpretación: anótalo
+   para el paso 7 y no escribas pruebas para ese punto.
 2. Espera a que termine el job `cobertura` de la ejecución `qa-certificacion` de este commit y
    descarga el artefacto `qa-result-cobertura`. Lee `cobertura/diff-cover.json`: son las líneas
    nuevas sin cubrir.
 3. Escribe pruebas, siguiendo las convenciones y frameworks que ya usa el repo, para:
    - cada línea nueva sin cubrir que tenga lógica (ignora getters, DTO y configuración);
    - cada criterio de aceptación que no tenga una prueba que lo verifique.
+   La prueba de un criterio verifica lo que dice el criterio, no lo que hace el código: si no
+   coinciden, manda el criterio hasta que una persona decida.
    Usa nombres de prueba en el idioma del repo que describan el comportamiento.
 4. Ejecuta las pruebas tres veces con el comando del stack (en Python, `/tmp/gh-aw/venv/bin/python -m pytest`;
-   las dependencias ya están instaladas, no intentes instalar paquetes). Descarta cualquier prueba que falle
-   o sea inestable. Nunca debilites una aserción para que pase.
+   las dependencias ya están instaladas, no intentes instalar paquetes). Clasifica cada prueba que no
+   pase las tres veces:
+   - **Inestable** (pasa algunas veces): descártala.
+   - **Error de la prueba** (un import, un dato o un nombre mal escritos por ti): corrígela; si no
+     puedes, descártala.
+   - **Conflicto** (verifica un criterio de aceptación y falla las tres veces porque el código hace
+     otra cosa): déjala fuera del PR y repórtala en el paso 7. Nunca la cambies para que coincida
+     con lo que hace el código: eso convertiría un defecto en una prueba que lo protege.
+   Nunca debilites una aserción para que pase.
 5. Cada prueba nueva debe fallar si se rompe la lógica que cubre: la suite de mutación del PR
    mide exactamente eso. Prefiere aserciones sobre valores concretos y casos límite a verificar
    solo que «no lanza excepción».
@@ -101,6 +114,11 @@ Aplica la skill de pruebas del stack de cada archivo (`qa-pruebas-java`, `qa-pru
    rama de este PR como prefijo: gh-aw lo rechaza como dependencia circular). Si el PR no agrega ni cambia lógica de producción (solo documentación,
    configuración o pruebas), no abras un PR.
 7. Comenta en el PR un resumen breve que empiece con la línea `### Brechas de pruebas`: criterios
-   cubiertos, criterios pendientes y riesgos que no se pudieron probar automáticamente. Termina el
-   comentario con esta línea:
+   cubiertos, criterios pendientes y riesgos que no se pudieron probar automáticamente.
+   Si hubo conflictos, agrega la sección `#### Conflictos entre criterios y código` con una tabla
+   `| Criterio | Entrada | Esperado según el criterio | Resultado del código | Archivo:línea |`
+   y, debajo, cada prueba en un bloque de código para que el equipo la agregue si el criterio es el
+   correcto. Cierra la sección con la línea: «Una persona debe decidir si se corrige el código o la
+   historia antes de fusionar.» Si hubo criterios ambiguos o contradictorios entre sí, agrega la
+   sección `#### Preguntas abiertas` con cada uno. Termina el comentario con esta línea:
    _¿Te sirvió? Reacciona 👍 o 👎 a este comentario: la plataforma mide la utilidad de cada agente._

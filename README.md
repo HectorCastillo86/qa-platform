@@ -43,6 +43,7 @@ Jira (historia) ──► PR ──► plan ──┬─► suites (matriz) ─�
 | `docs/sqlite-sin-migraciones.md` | Suite de BD para SQLite sin herramienta de migraciones y camino a Flyway |
 | `docs/mejoras-v2.md` | Mutación, riesgo, guardián, agentes E2E, inestables, tablero, datos sintéticos |
 | `docs/agentes.md` | Catálogo de agentes y skills |
+| `docs/fiscalizacion.md` | Mínimos que un repo no puede bajar, aprobación de QA para la política y auditoría de mutación |
 | `docs/certificacion-agentes.md` | Cómo se certifica a los agentes: control por ejecución, métricas de uso y banco de escenarios |
 | `docs/presentacion/` | Presentación del modelo (abrir `index.html` en el navegador) y tablero con datos de ejemplo |
 
@@ -176,7 +177,7 @@ Los agentes también se certifican ([`docs/certificacion-agentes.md`](docs/certi
 
 1. **Control en cada ejecución**: permisos de lectura, *safe outputs*, guardián y certificación de sus PRs.
 2. **Métricas de uso** en el tablero: aceptación de sus PRs, utilidad (👍/👎) de sus comentarios y alertas.
-3. **Banco de escenarios** (`bench/`): 11 escenarios con defectos conocidos, positivos y de contraintención,
+3. **Banco de escenarios** (`bench/`): 12 escenarios con defectos conocidos, positivos y de contraintención,
    evaluados con criterios deterministas (archivos, parche, hallazgos, pruebas, mutación) y las evals de
    gh-aw. Corre al cambiar skills o agentes y cada semana; el estado vuelve al PR de qa-platform.
 

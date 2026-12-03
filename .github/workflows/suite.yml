@@ -29,6 +29,10 @@ on:
       platform-repo:
         type: string
         default: ""
+      mutacion-completa:
+        description: Auditoría programada; la suite mutacion muta todo el código y solo informa
+        type: boolean
+        default: false
     # Secretos explícitos (sin «secrets: inherit»): cada workflow recibe solo lo que usa.
     secrets:
       QA_PLATFORM_TOKEN:
@@ -47,6 +51,7 @@ env:
   QA_BASE_REF: ${{ inputs.base-ref }}
   QA_HEAD_REF: ${{ github.head_ref || github.ref_name }}
   QA_RISK_LEVEL: ${{ inputs.risk-level }}
+  QA_MUTACION_COMPLETA: ${{ inputs.mutacion-completa && '1' || '' }}
   QA_WORKFLOW_NAME: ${{ github.workflow }}
   GH_TOKEN: ${{ github.token }}
 
@@ -311,7 +316,7 @@ jobs:
     if: inputs.suite == 'mutacion'
     name: mutacion
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.mutacion-completa && 180 || 45 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -327,7 +332,7 @@ jobs:
         with:
           stack-names: ${{ inputs.stack-names }}
           toolchain: ${{ inputs.toolchain }}
-      - name: Mutantes sobre el código cambiado
+      - name: Mutantes (código cambiado, o todo en la auditoría)
         run: qa exec-stack --suite mutacion --kind mutation --name "Mutantes"
       - name: Puntaje de mutación
         if: always()

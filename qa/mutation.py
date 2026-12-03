@@ -8,7 +8,8 @@ suite: si sigue en verde, el mutante «sobrevive» y esa línea no está realmen
 - Angular / JS: Stryker (requiere stryker.config.*). Lee reports/mutation/mutation.json.
 - Python: mutador integrado (AST) que muta solo las líneas cambiadas y corre pytest por mutante.
 
-El puntaje se calcula solo sobre las líneas agregadas o modificadas en el PR.
+El puntaje se calcula solo sobre las líneas agregadas o modificadas en el PR. La auditoría programada
+(QA_MUTACION_COMPLETA=1) muta todo el código de producción y solo informa: da la línea base del repo.
 """
 import ast
 import glob
@@ -207,9 +208,15 @@ def collect_reports(policy, stacks, repo="."):
     return found
 
 
+def full_audit():
+    """Auditoría programada: muta todo el código de producción en vez de solo las líneas del PR."""
+    return os.environ.get("QA_MUTACION_COMPLETA", "") in ("1", "true", "True")
+
+
 def gate(policy, stacks, repo="."):
-    ref = compare_ref(os.environ.get("QA_BASE_REF", ""), load_event())
-    diff = gitdiff.changes(ref) or {}
+    audit = full_audit()
+    ref = None if audit else compare_ref(os.environ.get("QA_BASE_REF", ""), load_event())
+    diff = {} if audit else (gitdiff.changes(ref) or {})
     summary = {}
     reports = collect_reports(policy, stacks, repo)
     if not reports:
@@ -223,34 +230,57 @@ def gate(policy, stacks, repo="."):
         on_diff = [m for m in muts if m["line"] in (diff.get(m["file"], {}).get("added") or set())] if diff else muts
         value, killed, live = score(on_diff)
         survivors = [m for m in on_diff if m["status"] in LIVE][:15]
-        detail = f"{killed} detectados, {live} sobrevivientes en líneas cambiadas"
+        scope = "en todo el código" if audit else "en líneas cambiadas"
+        detail = f"{killed} detectados, {live} sobrevivientes {scope}"
         if survivors:
             detail += "\nSobrevivientes (agregue o fortalezca pruebas):\n" + "\n".join(
                 f"{m['file']}:{m['line']} {m['mutator']} ({m['status']})" for m in survivors)
         minimum = float(cfg.get("min_score", 60))
-        blocking = bool(cfg.get("blocking", False))
+        # La auditoría informa la línea base del repo; lo que bloquea es el puntaje de cada PR.
+        blocking = bool(cfg.get("blocking", False)) and not audit
+        name = f"{'Auditoría de mutación' if audit else 'Puntaje de mutación'} · {stack}"
         if value is None:
-            records.add(SUITE, f"Puntaje de mutación · {stack}", "skip", False,
-                        "Sin mutantes en las líneas cambiadas")
+            records.add(SUITE, name, "skip", False,
+                        "Sin mutantes en el código" if audit else "Sin mutantes en las líneas cambiadas")
         else:
             ok = value >= minimum
-            records.add(SUITE, f"Puntaje de mutación · {stack}", "ok" if ok else ("fail" if blocking else "warn"),
+            records.add(SUITE, name, "ok" if ok else ("fail" if blocking else "warn"),
                         blocking, f"{value:.1f} % (mínimo {minimum:.0f} %). {detail}")
-        summary[stack] = {"score": value, "killed": killed, "survived": live}
+        summary[stack] = {"score": value, "killed": killed, "survived": live, "alcance": "completo" if audit else "pr"}
     with open(os.path.join(records.suite_dir(SUITE), "summary.json"), "w", encoding="utf-8") as fh:
         json.dump(summary, fh, ensure_ascii=False, indent=2)
     return 0
 
 
+def _all_python(prefix, excludes):
+    """Todas las líneas de los .py versionados del stack (auditoría completa)."""
+    out = subprocess.run(["git", "ls-files", "*.py"], capture_output=True, text=True).stdout.split()
+    found = {}
+    for path in out:
+        if not path.startswith(prefix) or any(match(path, g) for g in excludes):
+            continue
+        try:
+            n = sum(1 for _ in open(path, encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        if n:
+            found[path] = {"added": set(range(1, n + 1))}
+    return found
+
+
 def python_command(policy, stack_dir="."):
     """Ejecuta el mutador de Python sobre los .py cambiados del stack (sin pruebas)."""
-    ref = compare_ref(os.environ.get("QA_BASE_REF", ""), load_event())
-    diff = gitdiff.changes(ref)
-    if not diff:
-        print("Sin rama de comparación: la mutación solo corre en pull requests.")
-        return 78
     prefix = "" if stack_dir in (".", "") else stack_dir.rstrip("/") + "/"
     excludes = get(policy, "mutation.exclude", []) or []
+    audit = full_audit()
+    if audit:
+        diff = _all_python(prefix, excludes)
+    else:
+        ref = compare_ref(os.environ.get("QA_BASE_REF", ""), load_event())
+        diff = gitdiff.changes(ref)
+        if not diff:
+            print("Sin rama de comparación: la mutación solo corre en pull requests.")
+            return 78
     changed = {}
     for path, info in diff.items():
         if not path.endswith(".py") or not path.startswith(prefix) or not info["added"]:
@@ -262,6 +292,8 @@ def python_command(policy, stack_dir="."):
         print("No hay código Python de producción cambiado.")
         return 78
     cfg = _policy_for(policy, "python")
+    if audit:
+        cfg = deep_merge(cfg, get(policy, "mutation.auditoria", {}) or {})
     results = run_python(changed, os.environ.get("QA_MUTATION_TEST_CMD", "python -m pytest -x -q -p no:cacheprovider"),
                          int(cfg.get("max_mutants", 60)), int(cfg.get("budget_minutes", 15)) * 60,
                          int(cfg.get("per_mutant_seconds", 120)), cwd=".",

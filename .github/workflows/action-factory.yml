@@ -14,6 +14,9 @@ on:
         description: Incluir agentes generativos (GitHub Agentic Workflows)
         type: boolean
         default: false
+      qa-owners:
+        description: Equipo de QA dueño de la política (ej. @org/qa); escribe .github/CODEOWNERS
+        default: ""
 
 permissions:
   contents: read
@@ -39,4 +42,5 @@ jobs:
           REPOS: ${{ inputs.repos }}
           PLATFORM_REF: ${{ inputs.platform-ref }}
           AGENTS: ${{ inputs.agents }}
+          QA_OWNERS: ${{ inputs.qa-owners }}
         run: bash .qa-platform/scripts/factory.sh
