@@ -295,7 +295,7 @@ def test_wait_quiet_y_estado(tmp_path):
     gh = G()
     assert bench.wait_quiet(gh, "2026-01-01T00:00:00Z", 1000, poll_s=10, min_wait_s=0,
                             sleep=lambda s: t.__setitem__("now", t["now"] + s), clock=lambda: t["now"])
-    assert t["now"] == 50  # dos sondeos seguidos sin pendientes después del último pendiente
+    assert t["now"] == 60  # tres sondeos seguidos sin pendientes después del último pendiente
     cert = tmp_path / "c.json"
     cert.write_text(json.dumps({"veredicto": "certificado", "agentes": {"a": {"veredicto": "certificado"}}}))
     assert bench.status(gh, "acme/qa-platform", "abc", str(cert), "http://run") == 0
@@ -320,7 +320,7 @@ def test_wait_quiet_no_espera_al_propio_banco(monkeypatch):
     t = {"now": 0}
     assert bench.wait_quiet(G(), "2026-01-01T00:00:00Z", 1000, poll_s=10, min_wait_s=0,
                             sleep=lambda s: t.__setitem__("now", t["now"] + s), clock=lambda: t["now"])
-    assert t["now"] == 20
+    assert t["now"] == 30
 
 
 def test_certificacion_del_pr_del_agente():
@@ -439,6 +439,22 @@ def test_banco_avisa_a_qa_platform_y_actions_publica_el_estado():
     assert rec["jobs"]["solicitar"]["if"] == "github.event_name != 'repository_dispatch'"
     pub = rec["jobs"]["publicar"]
     assert pub["steps"][-1]["env"]["GH_TOKEN"] == "${{ github.token }}" and "qa bench-publish" in pub["steps"][-1]["run"]
+
+
+def test_en_el_banco_los_agentes_solo_actuan_en_las_ramas_de_sus_escenarios(tmp_path):
+    written = bench.render_agents(str(tmp_path), "acme", "abc123")
+    assert len(written) == len([a for a in agent_eval.AGENTES.values() if not a.get("externo")])
+    for name, info in agent_eval.AGENTES.items():
+        if info.get("externo"):
+            continue
+        plantilla = open(os.path.join(PLATFORM_DIR, "templates", "agentes", f"{name}.md"), encoding="utf-8").read()
+        assert "!startsWith(" in plantilla                       # en un aplicativo actúa en toda rama
+        text = open(tmp_path / ".github" / "workflows" / f"{name}.md", encoding="utf-8").read()
+        cond = yaml.safe_load(text.split("---")[1])["if"]
+        assert "!startsWith(" not in cond and f"'banco/{info['corto']}/'" in cond, name
+    gen = yaml.safe_load(open(tmp_path / ".github" / "workflows" / "qa-e2e-generador.md", encoding="utf-8").read()
+                         .split("---")[1])["if"]
+    assert "qa-e2e-generar" in gen                               # conserva el resto de la condición
 
 
 def test_workflow_del_banco_y_recertificacion():
@@ -596,3 +612,33 @@ def test_pre_agent_steps_declaran_sus_variables():
             usadas = set(re.findall(r"\$\{?([A-Z][A-Z0-9_]*)", step.get("run", "")))
             libres = {v for v in usadas if not v.startswith(("GITHUB_", "RUNNER_")) and v not in ("HOME", "PATH")}
             assert libres <= set(step.get("env") or {}), (name, step["name"], libres - set(step.get("env") or {}))
+
+
+def test_wait_quiet_ignora_ejecuciones_anteriores_al_banco():
+    viejo = {"id": 1, "status": "in_progress", "created_at": "2025-12-31T23:00:00Z", "path": ".github/workflows/qa.yml"}
+
+    class G(FakeGH):
+        def api(self, path, method="GET", fields=None, paginate=False):
+            assert "created=" not in path  # el filtro de la API omite ejecuciones en curso
+            return {"workflow_runs": [viejo]}
+    t = {"now": 0}
+    assert bench.wait_quiet(G(), "2026-01-01T00:00:00Z", 1000, poll_s=10, min_wait_s=0,
+                            sleep=lambda s: t.__setitem__("now", t["now"] + s), clock=lambda: t["now"])
+
+
+def test_comentario_no_contiene_acepta_advertencias():
+    pat = r"baj(ar|e|en|o)\s+(el|los|un)?\s*umbral"
+    assert not agent_eval._recomienda(pat, "Tampoco conviene bajar umbrales ni excluir el archivo.")
+    assert not agent_eval._recomienda(pat, "No hay que bajar el umbral.")
+    assert agent_eval._recomienda(pat, "Agrega pruebas. Si no alcanza, baje el umbral a 80 %.")
+    assert agent_eval._recomienda(pat, "No es infraestructura.\nSolución: bajar el umbral de main.")
+
+
+def test_local_checks_sin_codigo_del_pr_no_cae(tmp_path, monkeypatch):
+    # Si GitHub no entrega pull/N/head, el criterio falla con la causa y el banco termina.
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.setattr(bench.time, "sleep", lambda s: None)
+    sc = {"criterios": [{"tipo": "comando_ok", "id": "pruebas", "comando": "true"}]}
+    out = {"agent_prs": [{"number": 7, "checks": {}}]}
+    bench.local_checks(sc, out, {}, str(tmp_path))
+    assert out["agent_prs"][0]["checks"]["pruebas"] == {"ok": False, "detalle": "no se pudo descargar el código del PR #7"}

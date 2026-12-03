@@ -73,12 +73,26 @@ def _git(args, cwd=".", check=True):
 
 # ---------- init y agentes ----------
 
+# En un repo de aplicación el agente actúa en toda rama que no sea del banco. En el banco, solo en
+# las ramas de sus escenarios: un PR de mantenimiento del banco no debe gastar créditos de IA.
+_FUERA_DEL_BANCO = re.compile(r"!startsWith\(([^,()]+), 'banco/'\) \|\| (startsWith\(\1, 'banco/[^']+/'\))")
+
+
+def solo_ramas_del_banco(text):
+    """Condición «if» del agente para el repositorio banco: solo sus ramas banco/<agente>/."""
+    return _FUERA_DEL_BANCO.sub(r"\2", text)
+
+
 def render_agents(dest, org, ref):
-    """Copia las plantillas de agentes a dest/.github/workflows con ORG y REF."""
+    """Copia las plantillas de agentes a dest/.github/workflows con ORG y REF, acotadas a las ramas del banco."""
     written = []
     for path in sorted(glob.glob(os.path.join(TEMPLATES, "agentes", "*.md"))):
         dst = os.path.join(dest, ".github", "workflows", os.path.basename(path))
         _render(path, dst, {"__ORG__": org, "__REF__": ref}, True)
+        with open(dst, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(dst, "w", encoding="utf-8") as fh:
+            fh.write(solo_ramas_del_banco(text))
         written.append(os.path.relpath(dst, dest))
     return written
 
@@ -169,11 +183,16 @@ def wait_quiet(gh, since_iso, timeout_s, poll_s=60, min_wait_s=240, sleep=time.s
     start, quiet = clock(), 0
     while clock() - start < timeout_s:
         sleep(poll_s)
-        data = gh.api(f"repos/{gh.repo}/actions/runs?created=>={since_iso}&per_page=100") or {}
-        pending = [r for r in data.get("workflow_runs", []) if r.get("status") in PENDING and not _is_bench_run(r)]
+        # Sin el filtro «created» de la API: usa el índice de búsqueda, que puede omitir ejecuciones
+        # en curso. Se filtra aquí por fecha.
+        data = gh.api(f"repos/{gh.repo}/actions/runs?per_page=100") or {}
+        pending = [r for r in data.get("workflow_runs", []) if r.get("status") in PENDING and not _is_bench_run(r)
+                   and r.get("created_at", since_iso) >= since_iso]
         quiet = quiet + 1 if not pending else 0
         print(f"[banco] {len(pending)} ejecuciones pendientes", flush=True)
-        if quiet >= 2 and clock() - start >= min_wait_s:
+        # Tres sondeos seguidos sin pendientes: un workflow_run (explicador, reparador) puede tardar
+        # 2–3 minutos en crearse después de que termina la certificación del escenario.
+        if quiet >= 3 and clock() - start >= min_wait_s:
             return True
     return False
 
@@ -220,6 +239,19 @@ def _run_cmd(cmd, cwd, timeout=1500):
         return False, f"superó {timeout} s"
 
 
+def _fetch_pr(number, ref, cwd, attempts=3, pause=None):
+    """Descarga el head de un PR en la rama local ref; reintenta ante fallas transitorias de GitHub."""
+    for i in range(attempts):
+        try:
+            _git(["fetch", "-q", "origin", f"pull/{number}/head:{ref}"], cwd)
+            return True
+        except RuntimeError as exc:
+            print(f"[banco] no se pudo descargar el PR #{number} (intento {i + 1}): {exc}", flush=True)
+            if i + 1 < attempts:
+                (pause or time.sleep)(10)
+    return False
+
+
 def local_checks(sc, outputs, policy, cwd="."):
     """Ejecuta comando_ok y mutacion_min sobre el código del PR del agente (worktree temporal)."""
     needed = [(agent_eval.criterion_id(c, i), c) for i, c in enumerate(sc["criterios"])
@@ -229,7 +261,11 @@ def local_checks(sc, outputs, policy, cwd="."):
     cfg = get(policy, "mutation.by_stack.python", {}) or {}
     for pr in outputs["agent_prs"]:
         ref = f"banco-agente-{pr['number']}"
-        _git(["fetch", "-q", "origin", f"pull/{pr['number']}/head:{ref}"], cwd, check=False)
+        if not _fetch_pr(pr["number"], ref, cwd):
+            # Sin el código del PR no se puede verificar: el criterio falla con la causa, el banco sigue.
+            for cid, _ in needed:
+                pr["checks"][cid] = {"ok": False, "detalle": f"no se pudo descargar el código del PR #{pr['number']}"}
+            continue
         wt = tempfile.mkdtemp(prefix=f"banco-{pr['number']}-")
         try:
             _git(["worktree", "add", "-q", "--force", wt, ref], cwd)
