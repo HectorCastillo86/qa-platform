@@ -177,7 +177,7 @@ Los agentes también se certifican ([`docs/certificacion-agentes.md`](docs/certi
 
 1. **Control en cada ejecución**: permisos de lectura, *safe outputs*, guardián y certificación de sus PRs.
 2. **Métricas de uso** en el tablero: aceptación de sus PRs, utilidad (👍/👎) de sus comentarios y alertas.
-3. **Banco de escenarios** (`bench/`): 11 escenarios con defectos conocidos, positivos y de contraintención,
+3. **Banco de escenarios** (`bench/`): 12 escenarios con defectos conocidos, positivos y de contraintención,
    evaluados con criterios deterministas (archivos, parche, hallazgos, pruebas, mutación) y las evals de
    gh-aw. Corre al cambiar skills o agentes y cada semana; el estado vuelve al PR de qa-platform.
 

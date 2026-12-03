@@ -64,9 +64,12 @@ Eres analista de QA. Para la historia indicada:
    - escenarios negativos para validaciones, permisos y límites;
    - un Esquema del escenario con Ejemplos cuando haya combinaciones de datos.
 3. Etiqueta cada escenario con la capa que lo prueba: @api, @front, @bd, @servicio, @seguridad.
-4. Lista como «Ambigüedades» cualquier criterio que no se pueda verificar de forma objetiva.
+4. Lista como «Preguntas abiertas» cualquier criterio que no se pueda verificar de forma objetiva,
+   y como «Conflictos» cualquier par de criterios (o criterio y regla de negocio) que se contradigan.
+   No escribas escenarios para esos puntos.
 5. Publica todo como un comentario en la historia con el título «Casos de prueba propuestos».
-   No cambies el estado de la historia.
+   La primera línea del comentario es «Historia lista: SÍ» o «Historia lista: NO»; es NO cuando
+   hay preguntas abiertas o conflictos. No cambies el estado de la historia.
 ```
 
 ## 4. Reglas de Jira Automation
@@ -76,6 +79,18 @@ Eres analista de QA. Para la historia indicada:
 - Disparador: *Work item transitioned* → a «Listo para desarrollo».
 - Acción: *Use Rovo agent* → QA Planner, con el prompt
   `Genera los casos de prueba para {{issue.key}}`.
+
+**Regla A2 — devolver a refinamiento las historias con dudas**
+
+- Disparador: *Work item commented*, por la cuenta del agente QA Planner.
+- Condición: el comentario contiene `Historia lista: NO`.
+- Acciones: agregar la etiqueta `qa-por-refinar`, transicionar a «Refinamiento» (o el estado
+  equivalente del proyecto) y comentar mencionando al responsable de la historia
+  (`{{issue.reporter}}`) para que resuelva las preguntas abiertas y los conflictos.
+
+Así ninguna historia con criterios ambiguos o contradictorios llega a desarrollo sin que una
+persona lo haya decidido. Si el equipo quiere resolver una duda sin volver a refinamiento, basta
+con aclarar el criterio y volver a pedir el plan.
 
 **Regla B — pedir la certificación a GitHub**
 

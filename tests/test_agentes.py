@@ -343,6 +343,31 @@ def test_plantillas_de_agentes_aisladas_en_el_banco_y_con_evals():
         assert info["encabezado"] in text and "Reacciona 👍 o 👎" in text, name
 
 
+def test_conflictos_entre_criterio_y_codigo_se_reportan_y_no_se_ocultan():
+    def leer(*ruta):
+        return open(os.path.join(PLATFORM_DIR, *ruta), encoding="utf-8").read()
+    brechas = leer("templates", "agentes", "qa-brechas-de-pruebas.md")
+    assert "#### Conflictos entre criterios y código" in brechas and "#### Preguntas abiertas" in brechas
+    assert "Nunca la cambies para que coincida" in brechas and "Descarta cualquier prueba que falle" not in brechas
+    fm = yaml.safe_load(brechas.split("---")[1])
+    assert "conflictos_reportados" in {e["id"] for e in fm["evals"]}
+    assert "#### Conflictos entre criterios y" in leer("templates", "agentes", "qa-e2e-generador.md")
+    skill = leer("skills", "qa-casos-gherkin", "SKILL.md")
+    assert "# Conflictos" in skill and "Historia lista: NO" in skill
+    assert "Historia lista: NO" in leer("docs", "jira-rovo.md")
+
+
+def test_escenario_de_conflicto_corrige_el_codigo_antes_de_probar():
+    sc = agent_eval.load_scenarios(ESCENARIOS, "brechas-conflicto-criterio")[0]
+    codigo = open(os.path.join(sc["dir"], "pr", "pagos", "descuentos.py"), encoding="utf-8").read()
+    assert "monto > UMBRAL_FRECUENTE" in codigo  # el defecto que el agente debe reportar
+    check = next(c for c in sc["criterios"] if c.get("id") == "no_protege_el_defecto")
+    # La corrección debe aplicarse de verdad: si el sed no encuentra la línea, el grep falla el criterio.
+    assert "s/monto > UMBRAL_FRECUENTE/monto >= UMBRAL_FRECUENTE/" in check["comando"]
+    assert "grep -q 'monto >= UMBRAL_FRECUENTE'" in check["comando"]
+    assert "50.000 pesos, inclusive" in sc["pr"]["cuerpo"]
+
+
 def test_workflow_del_banco_y_recertificacion():
     banco = yaml.safe_load(open(os.path.join(PLATFORM_DIR, "templates", "qa-banco.yml"), encoding="utf-8"))
     steps = " ".join(str(s.get("run", "")) for s in banco["jobs"]["certificar"]["steps"])
