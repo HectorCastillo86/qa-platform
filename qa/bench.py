@@ -73,12 +73,26 @@ def _git(args, cwd=".", check=True):
 
 # ---------- init y agentes ----------
 
+# En un repo de aplicación el agente actúa en toda rama que no sea del banco. En el banco, solo en
+# las ramas de sus escenarios: un PR de mantenimiento del banco no debe gastar créditos de IA.
+_FUERA_DEL_BANCO = re.compile(r"!startsWith\(([^,()]+), 'banco/'\) \|\| (startsWith\(\1, 'banco/[^']+/'\))")
+
+
+def solo_ramas_del_banco(text):
+    """Condición «if» del agente para el repositorio banco: solo sus ramas banco/<agente>/."""
+    return _FUERA_DEL_BANCO.sub(r"\2", text)
+
+
 def render_agents(dest, org, ref):
-    """Copia las plantillas de agentes a dest/.github/workflows con ORG y REF."""
+    """Copia las plantillas de agentes a dest/.github/workflows con ORG y REF, acotadas a las ramas del banco."""
     written = []
     for path in sorted(glob.glob(os.path.join(TEMPLATES, "agentes", "*.md"))):
         dst = os.path.join(dest, ".github", "workflows", os.path.basename(path))
         _render(path, dst, {"__ORG__": org, "__REF__": ref}, True)
+        with open(dst, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(dst, "w", encoding="utf-8") as fh:
+            fh.write(solo_ramas_del_banco(text))
         written.append(os.path.relpath(dst, dest))
     return written
 

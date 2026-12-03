@@ -441,6 +441,22 @@ def test_banco_avisa_a_qa_platform_y_actions_publica_el_estado():
     assert pub["steps"][-1]["env"]["GH_TOKEN"] == "${{ github.token }}" and "qa bench-publish" in pub["steps"][-1]["run"]
 
 
+def test_en_el_banco_los_agentes_solo_actuan_en_las_ramas_de_sus_escenarios(tmp_path):
+    written = bench.render_agents(str(tmp_path), "acme", "abc123")
+    assert len(written) == len([a for a in agent_eval.AGENTES.values() if not a.get("externo")])
+    for name, info in agent_eval.AGENTES.items():
+        if info.get("externo"):
+            continue
+        plantilla = open(os.path.join(PLATFORM_DIR, "templates", "agentes", f"{name}.md"), encoding="utf-8").read()
+        assert "!startsWith(" in plantilla                       # en un aplicativo actúa en toda rama
+        text = open(tmp_path / ".github" / "workflows" / f"{name}.md", encoding="utf-8").read()
+        cond = yaml.safe_load(text.split("---")[1])["if"]
+        assert "!startsWith(" not in cond and f"'banco/{info['corto']}/'" in cond, name
+    gen = yaml.safe_load(open(tmp_path / ".github" / "workflows" / "qa-e2e-generador.md", encoding="utf-8").read()
+                         .split("---")[1])["if"]
+    assert "qa-e2e-generar" in gen                               # conserva el resto de la condición
+
+
 def test_workflow_del_banco_y_recertificacion():
     banco = yaml.safe_load(open(os.path.join(PLATFORM_DIR, "templates", "qa-banco.yml"), encoding="utf-8"))
     steps = " ".join(str(s.get("run", "")) for s in banco["jobs"]["certificar"]["steps"])
