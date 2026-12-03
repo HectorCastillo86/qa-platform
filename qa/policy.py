@@ -21,16 +21,69 @@ def deep_merge(base, override):
     return out
 
 
-def load(repo_dir=".", defaults_path=DEFAULTS):
+def load(repo_dir=".", defaults_path=DEFAULTS, repo_name=None, today=None, jira_status=None):
     with open(defaults_path, encoding="utf-8") as fh:
         platform = yaml.safe_load(fh) or {}
+    platform, nota = repo_exception(platform, repo_name, today, jira_status)
     policy = platform
     local = os.path.join(repo_dir, ".qa", "policy.yml")
     if os.path.exists(local):
         with open(local, encoding="utf-8") as fh:
             repo = yaml.safe_load(fh) or {}
         policy = apply_floors(deep_merge(platform, repo), platform, repo)
+    if nota:
+        policy = dict(policy, _excepcion_repo=nota)
     return policy
+
+
+# ---------- excepción de repositorio aprobada en Jira ----------
+
+EXCEPTION_KEYS = ("coverage", "mutation")
+
+
+def repo_exception(platform, repo_name=None, today=None, jira_status=None):
+    """Aplica a la política de la plataforma la excepción vigente del repositorio, si la hay.
+
+    Las excepciones viven en la plataforma (fiscalizacion.excepciones_repo), no en el repo: cambiarlas
+    exige un PR a qa-platform. Cada una necesita un ticket de Jira en estado aprobado y una fecha de
+    vencimiento; vencida o sin aprobar, rigen los mínimos normales. Devuelve (política, nota|None).
+    """
+    import datetime
+    repo_name = repo_name if repo_name is not None else os.environ.get("GITHUB_REPOSITORY", "")
+    entries = [e for e in (get(platform, "fiscalizacion.excepciones_repo") or [])
+               if isinstance(e, dict) and repo_name and str(e.get("repo", "")).lower() == repo_name.lower()]
+    if not entries:
+        return platform, None
+    e = entries[0]
+    key, vence = str(e.get("jira", "")), str(e.get("vence", ""))
+    nota = {"jira": key, "vence": vence, "aplicada": False, "motivo": ""}
+    today = today or datetime.date.today()
+    try:
+        expires = datetime.date.fromisoformat(vence)
+    except ValueError:
+        nota["motivo"] = "sin fecha de vencimiento válida (AAAA-MM-DD)"
+        return platform, nota
+    if expires < today:
+        nota["motivo"] = f"vencida el {vence}"
+        return platform, nota
+    if jira_status is None:
+        from . import jira
+        jira_status = jira.issue_status(key) if key else None
+    aprobados = get(platform, "coverage.exceptions.approved_statuses", []) or []
+    if jira_status is None:
+        if get(platform, "coverage.exceptions.require_jira", True):
+            nota["motivo"] = f"no se pudo verificar {key or 'el ticket'} en Jira"
+            return platform, nota
+    elif jira_status not in aprobados:
+        nota["motivo"] = f"{key} en estado «{jira_status}» (no aprobado)"
+        return platform, nota
+    override = {k: e[k] for k in EXCEPTION_KEYS if isinstance(e.get(k), dict)}
+    nota.update(aplicada=True, motivo=f"{key} aprobado, vigente hasta {vence}", cambios=override)
+    return deep_merge(platform, override), nota
+
+
+def repo_exception_note(policy):
+    return policy.get("_excepcion_repo")
 
 
 # ---------- fiscalización: mínimos de la plataforma ----------
