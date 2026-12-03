@@ -7,7 +7,7 @@ import subprocess
 
 from . import records
 from .detect import resolve_stacks
-from .policy import floor_findings, get
+from .policy import floor_findings, get, repo_exception_note
 
 
 def match(path, pattern):
@@ -112,6 +112,15 @@ def run(policy, repo_dir="."):
                     "No se encontró la clave en la rama ni en el título del PR (ej. feature/PAY-142-descripcion).")
     else:
         records.add("plan", "Clave Jira", "skip", False, "Opcional según la política")
+    exc = repo_exception_note(policy)
+    if exc:
+        if exc["aplicada"]:
+            cambios = ", ".join(f"{k}: {v}" for k, v in (exc.get("cambios") or {}).items())
+            records.add("plan", "Excepción del repositorio", "warn", False,
+                        f"Rigen umbrales menores por excepción ({exc['motivo']}). {cambios}")
+        else:
+            records.add("plan", "Excepción del repositorio", "warn", False,
+                        f"Excepción {exc['jira'] or ''} no aplicada: {exc['motivo']}. Rigen los mínimos de la plataforma.")
     if get(policy, "fiscalizacion.pisos", False):
         ajustes = floor_findings(policy)
         if ajustes:

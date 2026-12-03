@@ -109,6 +109,62 @@ def test_plan_muestra_los_minimos_aplicados(tmp_path, monkeypatch):
     assert recs["Clave Jira"]["status"] == "skip"                       # auditoría programada: sin PR
 
 
+def _con_excepcion(tmp_path, entrada):
+    import yaml as _y
+    base = _y.safe_load(open(policy.DEFAULTS, encoding="utf-8"))
+    base["fiscalizacion"]["excepciones_repo"] = [entrada]
+    path = tmp_path / "defaults.yml"
+    path.write_text(_y.safe_dump(base, allow_unicode=True))
+    return str(path)
+
+
+EXC = {"repo": "acme/legado", "jira": "QA-45", "vence": "2027-03-31",
+       "coverage": {"branches": {"main": {"global": 60, "new_code": 70}}}, "mutation": {"min_score": 40}}
+
+
+def test_excepcion_de_repositorio_aprobada_en_jira_baja_los_minimos(tmp_path):
+    import datetime
+    defaults = _con_excepcion(tmp_path, EXC)
+    hoy = datetime.date(2027, 1, 10)
+    pol = policy.load(str(tmp_path), defaults, "acme/legado", hoy, "Aprobada")
+    rule = policy.resolve(pol, "main")
+    assert (rule["global_min"], rule["new_code_min"]) == (60, 70) and pol["mutation"]["min_score"] == 40
+    nota = policy.repo_exception_note(pol)
+    assert nota["aplicada"] and "QA-45 aprobado" in nota["motivo"]
+    # El repo no puede bajar más allá de lo que aprobó la excepción.
+    (tmp_path / ".qa").mkdir()
+    (tmp_path / ".qa" / "policy.yml").write_text("coverage: { branches: { main: { global: 30 } } }\n")
+    pol = policy.load(str(tmp_path), defaults, "acme/legado", hoy, "Aprobada")
+    assert policy.resolve(pol, "main")["global_min"] == 60
+    # Otro repositorio no la recibe.
+    otro = policy.load(str(tmp_path / "x"), defaults, "acme/otro", hoy, "Aprobada")
+    assert policy.resolve(otro, "main")["global_min"] == 85 and policy.repo_exception_note(otro) is None
+
+
+@pytest.mark.parametrize("hoy,estado,motivo", [
+    ((2027, 4, 1), "Aprobada", "vencida el 2027-03-31"),
+    ((2027, 1, 10), "En revisión", "no aprobado"),
+    ((2027, 1, 10), None, "no se pudo verificar QA-45"),
+])
+def test_excepcion_vencida_sin_aprobar_o_sin_jira_no_se_aplica(tmp_path, hoy, estado, motivo):
+    import datetime
+    defaults = _con_excepcion(tmp_path, EXC)
+    pol = policy.load(str(tmp_path / "x"), defaults, "acme/legado", datetime.date(*hoy), estado)
+    assert policy.resolve(pol, "main")["global_min"] == 85 and pol["mutation"]["min_score"] == 60
+    nota = policy.repo_exception_note(pol)
+    assert not nota["aplicada"] and motivo in nota["motivo"]
+
+
+def test_excepcion_por_pr_sin_jira_no_se_aplica(monkeypatch, pol):
+    from qa import jira
+    monkeypatch.setattr(jira, "issue_status", lambda key: None)
+    event = {"pull_request": {"labels": [{"name": "qa-excepcion-cobertura"}], "body": "Excepción-QA: QA-7"}}
+    ok, nota = coverage.check_exception(pol, event)
+    assert not ok and "no se pudo verificar" in nota
+    monkeypatch.setattr(jira, "issue_status", lambda key: "Aprobada")
+    assert coverage.check_exception(pol, event)[0]
+
+
 def test_hotfix_no_puede_bajar(pol):
     rule = policy.resolve(pol, "hotfix/PAY-9", "main")
     assert rule["no_decrease"] and rule["global_min"] == 85

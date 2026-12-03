@@ -15,6 +15,16 @@ fiscalizacion:
   pisos: true
   suites_protegidas: [servicios, mutacion]
   claves_bloqueadas: ["coverage.exceptions", "guard"]
+  # Excepción de repositorio: umbrales menores para un repo completo (p. ej. código heredado), con
+  # ticket de Jira aprobado y vencimiento. Se agrega con un PR a qa-platform, nunca en el repo.
+  # Vencida, sin aprobar o sin poder verificar el ticket, rigen los mínimos normales.
+  excepciones_repo: []
+  #  - repo: org/aplicativo-legado
+  #    jira: QA-45                  # en un estado de coverage.exceptions.approved_statuses
+  #    vence: "2027-03-31"
+  #    coverage:
+  #      branches: { main: { global: 60, new_code: 80 } }
+  #    mutation: { min_score: 40 }
 
 toolchain:
   java: "21"
@@ -112,6 +122,7 @@ coverage:
     - "**/*Application.java"
   exceptions:
     label: qa-excepcion-cobertura
+    require_jira: true          # sin Jira configurado o sin poder leer el ticket, la excepción no se aplica
     body_pattern: "Excepci[oó]n-QA:\\s*([A-Z][A-Z0-9]+-[0-9]+)"
     approved_statuses: ["Aprobada", "Approved", "Done", "Listo"]
 

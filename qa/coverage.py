@@ -281,6 +281,8 @@ def check_exception(policy, event):
     key = m.group(1)
     status = jira.issue_status(key)
     if status is None:
+        if exc.get("require_jira", True):
+            return False, f"Excepción {key} no aplicada: no se pudo verificar su aprobación en Jira."
         return True, f"Excepción {key} aceptada sin verificar su estado (Jira no configurado)."
     ok = status in (exc.get("approved_statuses") or [])
     return ok, f"Excepción {key} en estado «{status}»" + ("" if ok else " (no aprobada)")
