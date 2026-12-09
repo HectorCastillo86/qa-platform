@@ -13,7 +13,7 @@ fi
 if [ -n "${QA_MUTACION_COMPLETA:-}" ]; then
   # Auditoría: muta lo que defina «mutate» en stryker.config.* (por defecto, todo src/).
   echo "Auditoría de mutación: todo el código definido en stryker.config.*"
-  npx stryker run --reporters json,clear-text,progress
+  npx stryker run --reporters json,html,clear-text,progress
   exit 0
 fi
 mapfile -t files < <(git diff --name-only --relative --diff-filter=AM "origin/${QA_BASE_REF}...HEAD" \
@@ -24,4 +24,4 @@ if [ ${#files[@]} -eq 0 ]; then
   exit 78
 fi
 echo "Archivos a mutar: ${files[*]}"
-npx stryker run --mutate "$(IFS=,; echo "${files[*]}")" --reporters json,clear-text,progress
+npx stryker run --mutate "$(IFS=,; echo "${files[*]}")" --reporters json,html,clear-text,progress

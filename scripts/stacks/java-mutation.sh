@@ -65,7 +65,7 @@ else
   if grep -qs "info.solidsoft.pitest" build.gradle build.gradle.kts; then
     "${GRADLE[@]}" pitest
   else
-    echo "Gradle sin el plugin info.solidsoft.pitest: agregue id 'info.solidsoft.pitest' y outputFormats = ['XML']."
+    echo "Gradle sin el plugin info.solidsoft.pitest: agregue id 'info.solidsoft.pitest' y outputFormats = ['XML', 'HTML']."
     exit 78
   fi
 fi

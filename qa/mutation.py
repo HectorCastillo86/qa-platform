@@ -26,6 +26,7 @@ from .policy import deep_merge, get
 
 SUITE = "mutacion"
 KILLED = {"KILLED", "TIMED_OUT", "Killed", "Timeout", "killed", "timeout"}
+REPORT_ARTIFACT = "qa-mutacion-reporte"
 LIVE = {"SURVIVED", "NO_COVERAGE", "Survived", "NoCoverage", "survived", "no_coverage"}
 
 
@@ -235,6 +236,9 @@ def gate(policy, stacks, repo="."):
         if survivors:
             detail += "\nSobrevivientes (agregue o fortalezca pruebas):\n" + "\n".join(
                 f"{m['file']}:{m['line']} {m['mutator']} ({m['status']})" for m in survivors)
+            detail += "\n" + (f"Detalle de cada mutante: python-mutants.json en el artefacto «qa-result-{SUITE}»."
+                              if stack == "python" else
+                              f"Reporte HTML línea por línea: artefacto «{REPORT_ARTIFACT}» de esta ejecución.")
         minimum = float(cfg.get("min_score", 60))
         # La auditoría informa la línea base del repo; lo que bloquea es el puntaje de cada PR.
         blocking = bool(cfg.get("blocking", False)) and not audit

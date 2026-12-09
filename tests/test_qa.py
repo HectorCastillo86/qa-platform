@@ -630,6 +630,7 @@ def test_mutacion_python_detecta_pruebas_debiles(tmp_path, monkeypatch, pol):
     mutation.gate(pol, [{"stack": "python", "dir": "."}], str(repo))
     weak = _recs("mutacion")["Puntaje de mutación · python"]
     assert weak["status"] == "warn" and weak["detail"].startswith("0.0 %")
+    assert "python-mutants.json" in weak["detail"]                     # dónde ver cada mutante
 
     (repo / "test_calc.py").write_text("from calc import precio_final\n\ndef test_cuotas():\n"
                                        "    assert precio_final(100, 3) == 105\n    assert precio_final(100, 1) == 100\n"
@@ -681,6 +682,26 @@ def test_reportes_pit_y_stryker(tmp_path):
         {"status": "NoCoverage", "location": {"start": {"line": 4}}, "mutatorName": "StringLiteral"}]}}}))
     muts = mutation.parse_stryker(str(rep / "mutation.json"), str(tmp_path), str(tmp_path / "web"))
     assert muts[0]["file"] == "web/src/app/pago.ts" and mutation.score(muts)[0] == 50.0
+
+
+def test_puntaje_java_indica_el_reporte_html(tmp_path, monkeypatch, pol):
+    # Con sobrevivientes, el control dice dónde ver el reporte HTML de PIT línea por línea.
+    (tmp_path / "src/main/java/cl/acme").mkdir(parents=True)
+    (tmp_path / "src/main/java/cl/acme/Pago.java").write_text("class Pago{}")
+    (tmp_path / "target/pit-reports").mkdir(parents=True)
+    (tmp_path / "target/pit-reports/mutations.xml").write_text(
+        "<mutations><mutation detected='true' status='KILLED'><sourceFile>Pago.java</sourceFile>"
+        "<mutatedClass>cl.acme.Pago</mutatedClass><lineNumber>7</lineNumber><mutator>x.MathMutator</mutator></mutation>"
+        "<mutation detected='false' status='SURVIVED'><sourceFile>Pago.java</sourceFile>"
+        "<mutatedClass>cl.acme.Pago</mutatedClass><lineNumber>9</lineNumber><mutator>y</mutator></mutation>"
+        "</mutations>")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("QA_MUTACION_COMPLETA", "1")
+    mutation.gate(pol, [{"stack": "java", "dir": "."}], str(tmp_path))
+    rec = _recs("mutacion")["Auditoría de mutación · java"]
+    assert rec["detail"].startswith("50.0 %")
+    assert "src/main/java/cl/acme/Pago.java:9" in rec["detail"]
+    assert mutation.REPORT_ARTIFACT in rec["detail"]
 
 
 def test_inestables_junit_playwright_y_pytest(tmp_path, monkeypatch, pol):

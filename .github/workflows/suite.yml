@@ -337,6 +337,21 @@ jobs:
       - name: Puntaje de mutación
         if: always()
         run: qa mutation-gate
+      # Reporte HTML línea por línea (PIT o Stryker): muestra cada mutante y si fue detectado.
+      - name: Reporte HTML de mutación
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-mutacion-reporte
+          path: |
+            **/target/pit-reports/
+            **/build/reports/pitest/
+            **/reports/mutation/mutation.html
+            !**/node_modules/**
+            !.qa-platform/**
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30
       - if: always()
         uses: ./.qa-platform/.github/actions/finish
         with:
