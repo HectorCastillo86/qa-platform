@@ -41,6 +41,20 @@ falla (configuración, versiones), el control queda como advertencia: lo que blo
 con `blocking: true`. Los mutantes que no
 compilan con el Python del proyecto se descartan para no inflar el puntaje.
 
+Dónde quedan los resultados de cada ejecución:
+
+| Dónde | Qué muestra |
+|---|---|
+| Comentario del veredicto en el PR | Puntaje por stack |
+| Resumen del job `mutacion` | Puntaje, detectados, sobrevivientes y hasta 15 sobrevivientes con archivo, línea y mutador |
+| Artefacto `qa-mutacion-reporte` (30 días) | Reporte HTML de PIT o Stryker, línea por línea |
+| Artefacto `qa-result-mutacion` (30 días) | `summary.json` por stack y, en Python, `python-mutants.json` con cada mutante |
+| Artefacto `qa-evidencia` (90 días) | Puntaje en `certificado.json` junto al resto del veredicto |
+
+La mutación nunca modifica el repositorio: PIT muta el bytecode en memoria, Stryker trabaja en una copia
+temporal (sandbox) y el mutador de Python altera el archivo en la copia de trabajo del runner y lo restaura
+después de cada mutante. No se hace commit ni push de nada.
+
 ## Riesgo del cambio
 
 El plan calcula un puntaje 0–100 por PR con señales del repositorio:
