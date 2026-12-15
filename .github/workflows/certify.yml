@@ -23,6 +23,10 @@ on:
       platform-repo:
         type: string
         default: ""
+      perfil:
+        description: completo | unitarias (suites obligatorias de certification.perfiles)
+        type: string
+        default: completo
     # Secretos explícitos (sin «secrets: inherit»): cada workflow recibe solo lo que usa.
     secrets:
       QA_PLATFORM_TOKEN:
@@ -68,10 +72,11 @@ jobs:
           SUITES: ${{ inputs.suites }}
           UPSTREAM: ${{ inputs.upstream-failed }}
           JIRA_KEY: ${{ inputs.jira-key }}
+          PERFIL: ${{ inputs.perfil }}
         run: |
           mkdir -p "$RUNNER_TEMP/qa-all"
           qa certify --results-dir "$RUNNER_TEMP/qa-all" --suites "$SUITES" \
-            --upstream-failed "$UPSTREAM" --out-dir "$RUNNER_TEMP/qa-evidencia" --jira-key "$JIRA_KEY"
+            --upstream-failed "$UPSTREAM" --out-dir "$RUNNER_TEMP/qa-evidencia" --jira-key "$JIRA_KEY" --perfil "$PERFIL"
       - name: Comentar en el PR
         if: github.event_name == 'pull_request'
         continue-on-error: true

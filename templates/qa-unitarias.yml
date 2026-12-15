@@ -1,0 +1,73 @@
+# Generado por Action Factory (__ORG__/qa-platform@__REF__), perfil «unitarias». Toda la lógica vive en la plataforma.
+# Solo pruebas unitarias: cobertura global y de código nuevo en cada PR y push, y mutación de las líneas
+# cambiadas en cada PR (sin depender del riesgo). Sin suites de API, BD, front, seguridad, prácticas ni
+# rendimiento. Para pasar al perfil completo, reemplace este archivo por templates/qa.yml.
+name: qa-certificacion
+
+on:
+  pull_request:
+  push:
+    branches: [main, master, develop, "release/**", "hotfix/**"]
+
+concurrency:
+  group: qa-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+
+jobs:
+  plan:
+    uses: __ORG__/qa-platform/.github/workflows/plan.yml@__REF__
+    with:
+      platform-ref: __REF__
+    secrets:
+      QA_PLATFORM_TOKEN: ${{ secrets.QA_PLATFORM_TOKEN }}
+
+  cobertura:
+    needs: plan
+    uses: __ORG__/qa-platform/.github/workflows/coverage-gate.yml@__REF__
+    with:
+      stacks: ${{ needs.plan.outputs.stacks }}
+      stack-names: ${{ needs.plan.outputs.stack_names }}
+      toolchain: ${{ needs.plan.outputs.toolchain }}
+      base-ref: ${{ needs.plan.outputs.base_ref }}
+      head-ref: ${{ needs.plan.outputs.head_ref }}
+      platform-ref: __REF__
+    secrets:
+      QA_PLATFORM_TOKEN: ${{ secrets.QA_PLATFORM_TOKEN }}
+
+  # La mutación compara contra la rama destino: corre en cada PR, cualquiera sea el riesgo.
+  mutacion:
+    needs: plan
+    if: github.event_name == 'pull_request'
+    uses: __ORG__/qa-platform/.github/workflows/suite.yml@__REF__
+    with:
+      suite: mutacion
+      stacks: ${{ needs.plan.outputs.stacks }}
+      stack-names: ${{ needs.plan.outputs.stack_names }}
+      toolchain: ${{ needs.plan.outputs.toolchain }}
+      base-ref: ${{ needs.plan.outputs.base_ref }}
+      risk-level: ${{ needs.plan.outputs.risk_level }}
+      platform-ref: __REF__
+    secrets:
+      QA_PLATFORM_TOKEN: ${{ secrets.QA_PLATFORM_TOKEN }}
+
+  certificar:
+    needs: [plan, cobertura, mutacion]
+    if: always()
+    uses: __ORG__/qa-platform/.github/workflows/certify.yml@__REF__
+    with:
+      perfil: unitarias
+      suites: ${{ github.event_name == 'pull_request' && '["mutacion"]' || '[]' }}
+      jira-key: ${{ needs.plan.outputs.jira_key }}
+      head-ref: ${{ needs.plan.outputs.head_ref }}
+      upstream-failed: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+      platform-ref: __REF__
+    secrets:
+      QA_PLATFORM_TOKEN: ${{ secrets.QA_PLATFORM_TOKEN }}
+      JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+      JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}

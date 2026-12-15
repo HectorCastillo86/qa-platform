@@ -45,13 +45,13 @@ def _codeowners(repo_dir, mapping, owners, force):
     return True
 
 
-def init(repo_dir, org, ref, agents=False, force=False, qa_owners=""):
+def init(repo_dir, org, ref, agents=False, force=False, qa_owners="", perfil="completo"):
     policy = load(repo_dir)
     stacks = resolve_stacks(repo_dir, policy)
     detected = "\n".join(f"#   - {s['stack']} en {s['dir']}" for s in stacks) or "#   (ninguno: defina project.stacks)"
     mapping = {"__ORG__": org, "__REF__": ref, "__STACKS__": detected}
     plan = [
-        ("qa.yml", ".github/workflows/qa.yml"),
+        ("qa-unitarias.yml" if perfil == "unitarias" else "qa.yml", ".github/workflows/qa.yml"),
         ("qa-jira-relay.yml", ".github/workflows/qa-jira-relay.yml"),
         ("qa-auditoria.yml", ".github/workflows/qa-auditoria.yml"),
         ("policy.yml", ".qa/policy.yml"),
@@ -78,5 +78,5 @@ def init(repo_dir, org, ref, agents=False, force=False, qa_owners=""):
                 if os.path.exists(snippet):
                     with open(snippet, encoding="utf-8") as fh:
                         out.write(fh.read())
-    print(json.dumps({"stacks": stacks, "written": written}, ensure_ascii=False, indent=2))
+    print(json.dumps({"perfil": perfil, "stacks": stacks, "written": written}, ensure_ascii=False, indent=2))
     return 0

@@ -17,6 +17,11 @@ on:
       qa-owners:
         description: Equipo de QA dueño de la política (ej. @org/qa); escribe .github/CODEOWNERS
         default: ""
+      perfil:
+        description: "completo: todas las suites · unitarias: solo pruebas unitarias, cobertura y mutación"
+        type: choice
+        options: [completo, unitarias]
+        default: completo
 
 permissions:
   contents: read
@@ -43,4 +48,5 @@ jobs:
           PLATFORM_REF: ${{ inputs.platform-ref }}
           AGENTS: ${{ inputs.agents }}
           QA_OWNERS: ${{ inputs.qa-owners }}
+          PERFIL: ${{ inputs.perfil }}
         run: bash .qa-platform/scripts/factory.sh

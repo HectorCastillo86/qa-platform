@@ -241,6 +241,10 @@ mocks:
 
 certification:
   required_suites: [plan, cobertura, seguridad, practicas]
+  # Perfiles con menos suites obligatorias. Se leen solo de esta política (un repo no puede cambiarlos).
+  # unitarias: pruebas unitarias, cobertura y mutación (templates/qa-unitarias.yml); en PR se suma mutacion.
+  perfiles:
+    unitarias: [plan, cobertura]
 
 # Imágenes de herramientas. Fije por digest en producción.
 images:

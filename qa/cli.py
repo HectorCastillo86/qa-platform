@@ -103,6 +103,7 @@ def build_parser():
     ce.add_argument("--upstream-failed", default="false")
     ce.add_argument("--out-dir", required=True)
     ce.add_argument("--jira-key", default="")
+    ce.add_argument("--perfil", default="completo", help="completo | unitarias (certification.perfiles)")
 
     j = sub.add_parser("jira-publish")
     j.add_argument("--key", required=True)
@@ -172,13 +173,15 @@ def build_parser():
     f.add_argument("--agents", action="store_true")
     f.add_argument("--force", action="store_true")
     f.add_argument("--qa-owners", default="", help="Dueños de código de QA, ej. @org/qa (escribe .github/CODEOWNERS)")
+    f.add_argument("--perfil", default="completo", choices=["completo", "unitarias"],
+                   help="completo: todas las suites; unitarias: pruebas unitarias, cobertura y mutación")
     return p
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
     if args.cmd == "factory":
-        return factory.init(args.repo_dir, args.org, args.ref, args.agents, args.force, args.qa_owners)
+        return factory.init(args.repo_dir, args.org, args.ref, args.agents, args.force, args.qa_owners, args.perfil)
     if args.cmd == "bench-init":
         return bench.init(args.dir, args.org, args.ref, args.force)
     if args.cmd == "bench-agents":
@@ -303,7 +306,7 @@ def main(argv=None):
         return extras.perf_compare(args.summary, args.baseline, float(get(policy, "perf.max_p95_regression_pct", 10)))
     if args.cmd == "certify":
         return certify.run(policy, args.results_dir, args.suites, args.upstream_failed.lower() == "true",
-                           args.out_dir, args.jira_key)
+                           args.out_dir, args.jira_key, args.perfil)
     if args.cmd == "jira-publish":
         return jira.publish(policy, args.key, args.verdict, args.body_file, os.environ.get("GITHUB_EVENT_NAME", ""))
     return 2
