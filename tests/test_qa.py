@@ -877,3 +877,47 @@ def test_agentes_referencian_skills_existentes():
             usadas.add(m.group(1))
     # qa-casos-gherkin también la usa Rovo; todas las skills tienen al menos un agente
     assert usadas == set(os.listdir(os.path.join(base, "skills")))
+
+
+# ---------- validación local (scripts/qa-local.sh + qa local-report) ----------
+from qa import local
+
+
+def test_local_report_falla_si_un_control_bloqueante_falla(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("QA_RESULTS_DIR", str(tmp_path / "res"))
+    records.add("cobertura", "Pruebas unitarias · python", "ok", True, "")
+    records.add("cobertura", "Cobertura de código nuevo · python", "fail", True,
+                "10.00 % (meta >= 90 %; reglas: main)")
+    records.add("mutacion", "Puntaje de mutación · python", "warn", False,
+                "0.0 % (mínimo 60 %). 0 detectados, 2 sobrevivientes en líneas cambiadas\n"
+                "Sobrevivientes (agregue o fortalezca pruebas):\npagos/rut.py:37 Gt→GtE (SURVIVED)\n"
+                "pagos/rut.py:41 return→None (SURVIVED)\nDetalle de cada mutante: python-mutants.json")
+    assert local.report(str(tmp_path)) == 1
+    out = capsys.readouterr().out
+    assert "FALLA Cobertura de código nuevo · python (bloqueante): 10.00 % (meta >= 90 %" in out
+    assert "pagos/rut.py:37 Gt→GtE (SURVIVED)" in out and "Detalle de cada mutante" not in out
+    assert "NO pasaría" in out
+    resumen = json.load(open(tmp_path / "res" / "local-summary.json", encoding="utf-8"))
+    assert resumen["passed"] is False
+
+
+def test_local_report_pasa_con_avisos_y_lista_reportes_html(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("QA_RESULTS_DIR", str(tmp_path / "res"))
+    records.add("cobertura", "Pruebas unitarias · java", "ok", True, "salida larga del build")
+    records.add("mutacion", "Mutantes · node (web)", "skip", False,
+                "npm ci\nStryker no está configurado. Ejecute «npx stryker init»")
+    records.add("mutacion", "Puntaje de mutación · java", "warn", False, "50.0 % (mínimo 60 %)")
+    (tmp_path / "target" / "pit-reports").mkdir(parents=True)
+    (tmp_path / "target" / "pit-reports" / "index.html").write_text("<html></html>")
+    assert local.report(str(tmp_path)) == 0
+    out = capsys.readouterr().out
+    assert "OK    Pruebas unitarias · java\n" in out
+    assert "OMITE Mutantes · node (web): Stryker no está configurado" in out
+    assert "Mutación Java (PIT): target/pit-reports/index.html" in out
+    assert "pasaría los controles medidos" in out
+
+
+def test_qa_local_sh_rechaza_opciones_invalidas():
+    script = os.path.join(os.path.dirname(__file__), "..", "scripts", "qa-local.sh")
+    proc = subprocess.run(["bash", script, "--solo", "seguridad"], capture_output=True, text=True)
+    assert proc.returncode == 2 and "cobertura o mutacion" in proc.stderr
