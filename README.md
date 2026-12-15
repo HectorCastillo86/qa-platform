@@ -43,6 +43,7 @@ Jira (historia) ──► PR ──► plan ──┬─► suites (matriz) ─�
 | `docs/sqlite-sin-migraciones.md` | Suite de BD para SQLite sin herramienta de migraciones y camino a Flyway |
 | `docs/mejoras-v2.md` | Mutación, riesgo, guardián, agentes E2E, inestables, tablero, datos sintéticos |
 | `docs/agentes.md` | Catálogo de agentes y skills |
+| `docs/pruebas-unitarias.md` | Pruebas unitarias en el pipeline: cómo corren, perfil `unitarias`, mutación en cada PR y workflows existentes |
 | `docs/fiscalizacion.md` | Mínimos que un repo no puede bajar, aprobación de QA para la política y auditoría de mutación |
 | `docs/certificacion-agentes.md` | Cómo se certifica a los agentes: control por ejecución, métricas de uso y banco de escenarios |
 | `docs/presentacion/` | Presentación del modelo (abrir `index.html` en el navegador) y tablero con datos de ejemplo |
@@ -114,6 +115,10 @@ completo; solo no se pueden aplicar excepciones de cobertura (rigen siempre los 
 | `feature/*` y otras | informativa · 80 % | informativa · 80 % | bloquea solo código nuevo |
 
 Umbrales de partida: calíbrelos con la línea base de cada repo en `.qa/policy.yml`.
+
+**Perfil `unitarias`:** para adoptar solo esta parte, Action Factory acepta `perfil: unitarias` e instala
+`templates/qa-unitarias.yml`: pruebas unitarias, cobertura y mutación en cada PR, con el mismo check
+`certificar / veredicto` (ver [`docs/pruebas-unitarias.md`](docs/pruebas-unitarias.md)).
 
 **Excepciones:** etiqueta `qa-excepcion-cobertura` en el PR y, en la descripción,
 `Excepción-QA: ABC-123`. Si Jira está configurado, el ticket debe estar en un estado de

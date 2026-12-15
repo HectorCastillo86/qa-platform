@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Action Factory: abre un PR en cada repo con el pipeline de certificación.
-# Variables: REPOS (org/repo separados por coma), PLATFORM_REF, AGENTS (true/false), QA_OWNERS, GH_TOKEN.
+# Variables: REPOS (org/repo separados por coma), PLATFORM_REF, AGENTS (true/false), QA_OWNERS,
+# PERFIL (completo | unitarias), GH_TOKEN.
 set -euo pipefail
 ORG="${GITHUB_REPOSITORY_OWNER:?}"
 BRANCH="qa/instalar-certificacion"
@@ -25,6 +26,7 @@ for raw in "${TARGETS[@]}"; do
   FLAGS=()
   [ "${AGENTS:-false}" = "true" ] && FLAGS+=(--agents)
   [ -n "${QA_OWNERS:-}" ] && FLAGS+=(--qa-owners "$QA_OWNERS")
+  FLAGS+=(--perfil "${PERFIL:-completo}")
   qa factory --repo-dir . --org "$ORG" --ref "${PLATFORM_REF:-v2}" "${FLAGS[@]}" | tee "$RUNNER_TEMP/factory.json"
   if [ -z "$(git status --porcelain)" ]; then
     echo "Sin cambios: el repo ya tiene el pipeline."
@@ -36,7 +38,8 @@ for raw in "${TARGETS[@]}"; do
   gh pr create --title "QA: instala el pipeline de certificación" --body "$(cat <<EOF
 Este PR fue generado por **Action Factory** de \`$ORG/qa-platform\`.
 
-- \`.github/workflows/qa.yml\`: orquestador que llama a los workflows reutilizables.
+- \`.github/workflows/qa.yml\`: orquestador que llama a los workflows reutilizables (perfil \`${PERFIL:-completo}\`;
+  \`unitarias\` corre solo pruebas unitarias, cobertura y mutación en cada PR).
 - \`.github/workflows/qa-jira-relay.yml\`: relanza la certificación cuando Jira lo pide.
 - \`.qa/policy.yml\`: sobrescrituras locales (stacks, app efímera, BD, umbrales). Puede exigir más que la
   plataforma, nunca menos: los mínimos de \`fiscalizacion\` se aplican igual.

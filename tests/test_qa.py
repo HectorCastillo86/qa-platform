@@ -877,3 +877,40 @@ def test_agentes_referencian_skills_existentes():
             usadas.add(m.group(1))
     # qa-casos-gherkin también la usa Rovo; todas las skills tienen al menos un agente
     assert usadas == set(os.listdir(os.path.join(base, "skills")))
+
+
+# ---------- perfil «unitarias» ----------
+
+def test_perfil_unitarias_no_exige_seguridad_ni_practicas(tmp_path, pol):
+    for s in ("plan", "cobertura", "mutacion"):
+        _write(tmp_path, s, "success")
+    results = certify.load_results(str(tmp_path))
+    verdict, _rows, reasons = certify.decide(pol, results, ["mutacion"], perfil="unitarias")
+    assert verdict == "certificado" and not reasons
+    verdict, _rows, reasons = certify.decide(pol, results, [])          # perfil completo
+    assert verdict == "rechazado" and any("seguridad" in r for r in reasons)
+    _write(tmp_path, "mutacion", "failure", [{"name": "Puntaje de mutación · java", "status": "fail", "blocking": True}])
+    verdict, _rows, reasons = certify.decide(pol, certify.load_results(str(tmp_path)), ["mutacion"], perfil="unitarias")
+    assert verdict == "rechazado" and reasons == ["mutacion: Puntaje de mutación · java"]
+    with pytest.raises(ValueError):
+        certify.decide(pol, results, [], perfil="minimo")
+
+
+def test_perfil_unitarias_no_se_vacia_desde_el_repo(tmp_path):
+    (tmp_path / ".qa").mkdir()
+    (tmp_path / ".qa" / "policy.yml").write_text("certification:\n  perfiles:\n    unitarias: []\n")
+    pol_repo = policy.load(str(tmp_path))
+    assert certify.required_suites(pol_repo, "unitarias") == ["plan", "cobertura"]
+    _write(tmp_path / "res2", "plan", "success")
+    verdict, _rows, reasons = certify.decide(pol_repo, certify.load_results(str(tmp_path / "res2")), [], perfil="unitarias")
+    assert verdict == "rechazado" and any("cobertura" in r for r in reasons)
+
+
+def test_fabrica_perfil_unitarias(tmp_path, capsys):
+    from qa import factory
+    factory.init(str(tmp_path), "acme", "v1", perfil="unitarias")
+    wf = (tmp_path / ".github" / "workflows" / "qa.yml").read_text()
+    assert "name: qa-certificacion" in wf and "perfil: unitarias" in wf
+    assert "suite: mutacion" in wf and "acme/qa-platform/.github/workflows/coverage-gate.yml@v1" in wf
+    assert "matrix" not in wf and "security-events" not in wf
+    assert '"perfil": "unitarias"' in capsys.readouterr().out

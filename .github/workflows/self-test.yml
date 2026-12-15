@@ -26,4 +26,4 @@ jobs:
       - name: Shellcheck
         run: shellcheck scripts/*.sh scripts/stacks/*.sh
       - name: Actionlint
-        run: actionlint .github/workflows/*.yml templates/qa.yml templates/qa-jira-relay.yml templates/qa-banco.yml
+        run: actionlint .github/workflows/*.yml templates/qa.yml templates/qa-unitarias.yml templates/qa-jira-relay.yml templates/qa-banco.yml

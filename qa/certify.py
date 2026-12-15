@@ -26,8 +26,18 @@ def load_results(results_dir):
     return results
 
 
-def decide(policy, results, planned, upstream_failed=False):
-    required = list(dict.fromkeys((get(policy, "certification.required_suites", []) or []) + list(planned)))
+def required_suites(policy, perfil="completo"):
+    """Suites obligatorias del perfil. Los perfiles se leen solo de la plataforma: un repo no puede vaciarlos."""
+    if not perfil or perfil == "completo":
+        return list(get(policy, "certification.required_suites", []) or [])
+    perfiles = get(policy.get("_plataforma") or policy, "certification.perfiles", {}) or {}
+    if perfil not in perfiles:
+        raise ValueError(f"Perfil de certificación desconocido: «{perfil}» (disponibles: completo, {', '.join(perfiles)})")
+    return list(perfiles[perfil] or [])
+
+
+def decide(policy, results, planned, upstream_failed=False, perfil="completo"):
+    required = list(dict.fromkeys(required_suites(policy, perfil) + list(planned)))
     rows, reasons = [], []
     for suite in list(dict.fromkeys(required + sorted(results))):
         res = results.get(suite)
@@ -133,10 +143,10 @@ def to_jira(verdict, rows, reasons):
     return "\n".join(out) + "\n"
 
 
-def run(policy, results_dir, planned_json, upstream_failed, out_dir, key=""):
+def run(policy, results_dir, planned_json, upstream_failed, out_dir, key="", perfil="completo"):
     planned = json.loads(planned_json or "[]")
     results = load_results(results_dir)
-    verdict, rows, reasons = decide(policy, results, planned, upstream_failed)
+    verdict, rows, reasons = decide(policy, results, planned, upstream_failed, perfil)
     m = metrics(results_dir)
     os.makedirs(out_dir, exist_ok=True)
     tickets = {}
@@ -157,6 +167,7 @@ def run(policy, results_dir, planned_json, upstream_failed, out_dir, key=""):
         json.dump({"verdict": verdict, "reasons": reasons, "jira_key": key, "sha": os.environ.get("GITHUB_SHA", ""),
                    "repo": os.environ.get("GITHUB_REPOSITORY", ""), "ref": os.environ.get("QA_HEAD_REF", ""),
                    "event": os.environ.get("GITHUB_EVENT_NAME", ""), "run_url": run_url(), "metrics": m,
+                   "perfil": perfil or "completo",
                    "suites": [{"suite": r["suite"], "status": r["status"],
                                "failed": [c["name"] for c in r["failed"]]} for r in rows]},
                   fh, ensure_ascii=False, indent=2)
