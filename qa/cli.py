@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from . import (agent_eval, agent_metrics, bench, certify, coverage, dashboard, extras, factory, flaky, jira,
-               mutation, plan, records, risk, sqlite_db)
+               local, mutation, plan, records, risk, sqlite_db)
 from .detect import resolve_stacks
 from .policy import get, load
 
@@ -76,6 +76,7 @@ def build_parser():
     sub.add_parser("test-guard", help="Detecta aserciones eliminadas y pruebas desactivadas en el diff")
     sub.add_parser("mutation-python", help="Muta las líneas Python cambiadas y corre las pruebas por mutante")
     sub.add_parser("mutation-gate", help="Puntaje de mutación por stack sobre las líneas cambiadas")
+    sub.add_parser("local-report", help="Resumen en consola de la validación local (scripts/qa-local.sh)")
 
     sb = sub.add_parser("sqlite-build", help="Construye una base SQLite desde schema.sql/data.sql")
     sb.add_argument("--schema", required=True)
@@ -292,6 +293,8 @@ def main(argv=None):
         return mutation.python_command(policy, os.environ.get("QA_STACK_DIR", "."))
     if args.cmd == "mutation-gate":
         return mutation.gate(policy, _stacks(policy), repo_root())
+    if args.cmd == "local-report":
+        return local.report(repo_root())
     if args.cmd == "sqlite-build":
         ok = sqlite_db.build(policy, args.schema, args.data, args.out, record=not args.quiet)
         return 0 if ok or not args.quiet else 1

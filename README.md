@@ -35,6 +35,8 @@ Jira (historia) ──► PR ──► plan ──┬─► suites (matriz) ─�
 | `policy/defaults.yml` | Política por defecto (umbrales, comandos por stack, imágenes) |
 | `templates/` | Lo que la fábrica instala en cada repo + agentes gh-aw + workflow del banco + ruleset + k6 |
 | `skills/` | Skills (`SKILL.md`) que especializan a los agentes generativos |
+| `skills-desarrollo/` | Skills para el asistente del desarrollador (no las usan los agentes ni pasan por el banco) |
+| `scripts/qa-local.sh` | Validación local de cobertura y mutación con las reglas del pipeline |
 | `bench/` | Banco de certificación de agentes: proyecto base, escenarios y evaluación de Rovo |
 | `templates/policy-snippets/` | Guía por tecnología que la fábrica agrega al `.qa/policy.yml` según lo detectado |
 | `templates/ejemplos/` | Políticas completas de referencia: API Spring Boot (PostgreSQL o SQLite), servicio FastAPI, front Angular; compose y SQL de ejemplo para SQLite |
@@ -118,6 +120,25 @@ Umbrales de partida: calíbrelos con la línea base de cada repo en `.qa/policy.
 **Excepciones:** etiqueta `qa-excepcion-cobertura` en el PR y, en la descripción,
 `Excepción-QA: ABC-123`. Si Jira está configurado, el ticket debe estar en un estado de
 `coverage.exceptions.approved_statuses`. La excepción queda como advertencia en la evidencia.
+
+### Validación local
+
+Los desarrolladores pueden medir la cobertura y la mutación de su rama antes del PR, con la misma
+política y los mismos comandos del pipeline. Desde el repositorio del aplicativo, con una copia de
+`qa-platform` en la versión que usa su `qa.yml`:
+
+```bash
+git clone --branch v2 https://github.com/<org>/qa-platform.git ../qa-platform   # una vez
+bash ../qa-platform/scripts/qa-local.sh --base main          # --solo cobertura | mutacion, --completa
+```
+
+Compara los commits de la rama contra `origin/<base>`, deja los resultados en `.qa-local/` (excluido de git)
+y sale con 1 si un control bloqueante falla. En proyectos Python requiere un entorno virtual activo.
+El CLI `qa` se instala aparte en `~/.cache/qa-local/venv`. La skill
+[`qa-validacion-local`](skills-desarrollo/qa-validacion-local/SKILL.md) guía al asistente del desarrollador
+(Copilot u otro compatible con Agent Skills) para ejecutarlo, leer el resultado y cerrar las brechas.
+El pipeline del PR sigue siendo la fuente oficial: en local no se aplican la línea base de `no-decrease`
+ni las excepciones aprobadas.
 
 ### Tecnologías
 

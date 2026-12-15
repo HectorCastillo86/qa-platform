@@ -60,6 +60,18 @@ Están en `skills/` de este repositorio, versionadas con la plataforma.
 | [`qa-revision-practicas`](../skills/qa-revision-practicas/SKILL.md) | Rúbrica de severidad, lista por área y stack, formato de salida | Revisor de prácticas |
 | [`qa-diagnostico-certificacion`](../skills/qa-diagnostico-certificacion/SKILL.md) | Procedimiento de diagnóstico y catálogo de fallas reales del piloto | Explicador de fallas |
 
+### Skills para desarrolladores
+
+Están en `skills-desarrollo/`. Las usa el asistente del desarrollador en su equipo; ningún agente gh-aw
+las carga, por eso no pasan por el banco de certificación y cambiarlas no dispara la recertificación.
+
+| Skill | Para qué |
+|---|---|
+| [`qa-validacion-local`](../skills-desarrollo/qa-validacion-local/SKILL.md) | Medir en local la cobertura y la mutación de la rama con `scripts/qa-local.sh`, leer el resultado y escribir las pruebas que faltan |
+
+Para usarlas, copie la carpeta a `.github/skills/` del aplicativo, donde Copilot la encuentra. Se apoya en `qa-pruebas-java`, `qa-pruebas-python`,
+`qa-pruebas-angular` y `qa-pruebas-mutacion`, así que conviene copiarlas juntas.
+
 ### Cómo se cargan
 
 - **Agentes de GitHub (gh-aw):** cada plantilla de `templates/agentes/` declara sus skills en el campo
